@@ -76,11 +76,29 @@ class ErrorMonitoringMiddleware(BaseHTTPMiddleware):
 async def lifespan(app: FastAPI):
     # Startup
     logger.info("Starting up the application", date=date.today())
+
+    # Initialize taskiq broker for task queueing
+    try:
+        from src.tasks.taskiq_setup import broker
+        await broker.startup()
+        logger.info("Taskiq broker initialized successfully")
+    except Exception as e:
+        logger.error(f"Failed to initialize taskiq broker: {e}", exc_info=True)
+
     yield
+
     # Shutdown
     logger.info("Shutting down the application")
 
-    # Close WebSocket connections first
+    # Close taskiq broker
+    try:
+        from src.tasks.taskiq_setup import broker
+        await broker.shutdown()
+        logger.info("Taskiq broker shutdown successfully")
+    except Exception as e:
+        logger.error(f"Failed to shutdown taskiq broker: {e}", exc_info=True)
+
+    # Close WebSocket connections
     ws_manager = WebSocketManager()
     await ws_manager.close()
     logger.info("WebSocket connections closed")
