@@ -19,9 +19,6 @@ x-common-env: &common-env
   WIROAI_API_KEY: ${WIROAI_API_KEY}
   WIROAI_API_SECRET: ${WIROAI_API_SECRET}
 
-x-worker-env: &worker-env
-  <<: *common-env
-
 services:
   web:
     build:
@@ -37,8 +34,6 @@ services:
     environment:
       <<: *common-env
       COMMAND: web
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     deploy:
       resources:
         limits:
@@ -78,11 +73,8 @@ services:
     command: >
       sh -c "python -m taskiq worker --workers 4 src.tasks.taskiq_setup:broker --fs-discover --log-level=INFO"
     environment:
-      <<: *worker-env
+      <<: *common-env
       COMMAND: worker
-      PYTHONDONTWRITEBYTECODE: 1
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     deploy:
       resources:
         limits:
