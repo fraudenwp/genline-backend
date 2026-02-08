@@ -22,34 +22,13 @@ x-worker-env: &worker-env
 
 x-common-volumes: &common-volumes
   - .:/usr/src/app
-  - ~/.aws/:/root/.aws:ro
 
 x-worker-command: &worker-command |
   sh -c "
     pip install debugpy -t /tmp --upgrade &&
     export PYTHONPATH=/tmp:$$PYTHONPATH &&
-    python -m taskiq scheduler src.tasks.taskiq_setup:scheduler --fs-discover --log-level=INFO &
-    SCHEDULER_PID=$$!
-    sleep 2
-    if ! kill -0 $$SCHEDULER_PID 2>/dev/null; then
-      exit 1
-    fi
-    python -m debugpy --listen 0.0.0.0:6900 -m taskiq worker --workers 1 src.tasks.taskiq_setup:broker -fsd --reload --log-level=INFO &
-    WORKER_PID=$$!
-    while true; do
-      sleep 30
-      if ! kill -0 $$SCHEDULER_PID 2>/dev/null; then
-        python -m taskiq scheduler src.tasks.taskiq_setup:scheduler --fs-discover --log-level=INFO &
-        SCHEDULER_PID=$$!
-        sleep 2
-        if ! kill -0 $$SCHEDULER_PID 2>/dev/null; then
-          exit 1
-        fi
-      fi
-    done &
-    wait $$WORKER_PID $$SCHEDULER_PID
+    python -m debugpy --listen 0.0.0.0:6900 -m taskiq worker --workers 1 src.tasks.taskiq_setup:broker -fsd --log-level=INFO
   "
-
 services:
   web:
     build:

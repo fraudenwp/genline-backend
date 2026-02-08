@@ -18,16 +18,11 @@ class UserController:
     @router.post("/create/", response_model=User, status_code=status.HTTP_200_OK)
     async def create_user(
         username: str = Form(...),
-        email: str = Form(...),
-        name: str = Form(...),
-        surname: str = Form(...),
-        birth_date: str = Form(...),
         password: str = Form(...),
-        profile_picture: UploadFile | None = File(default=None),
         db: AsyncSession = Depends(get_session),
     ):
         return await UserCRUD.create(
-            username, email, name, surname, birth_date, password, profile_picture, db
+            username, password, db
         )
 
     @staticmethod

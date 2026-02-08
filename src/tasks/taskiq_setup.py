@@ -163,6 +163,7 @@ def create_broker(url: str) -> RedisStreamBroker:
 
         # Add middlewares
         middlewares = [
+            WorkerStartupMiddleware(),
             TaskLoggingMiddleware(),
         ]
         b.add_middlewares(*middlewares)

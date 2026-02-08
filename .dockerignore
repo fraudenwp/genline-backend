@@ -1,5 +1,6 @@
 .git
 .gitignore
+.aws
 .ruff_cache
 __pycache__
 *.pyc
@@ -18,3 +19,4 @@ pip-log.txt
 .cache
 *.cover
 *.log
+.pytest_cache/ 

@@ -25,7 +25,6 @@ class AccessToken(BaseModel):
     access_token: str
     refresh_token: Optional[str] = None
     token_type: str
-    activated: bool
 
 
 class TokenData(BaseModel):

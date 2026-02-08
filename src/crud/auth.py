@@ -84,7 +84,6 @@ class AuthCRUD:
         return AccessToken(
             access_token=access_token,
             token_type="Bearer",
-            activated=user.activated,
         )
 
     @staticmethod

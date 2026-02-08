@@ -1,12 +1,249 @@
+from typing import Annotated, List
 
-from typing import Annotated, List, Optional
-
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Security, UploadFile, status
+from fastapi import APIRouter, Depends, HTTPException, Security, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.crud.auth import AuthCRUD
-from src.crud.user import UserCRUD
+from src.crud.automation import (
+    AutomationCRUD,
+    AutomationBlockCRUD,
+    AutomationBlockConnectionCRUD,
+)
+from src.models.sqlmodels.automation import (
+    Automation,
+    AutomationCreate,
+    AutomationUpdate,
+    AutomationBlock,
+    AutomationBlockCreate,
+    AutomationBlockUpdate,
+    AutomationBlockConnection,
+    AutomationBlockConnectionCreate,
+    AutomationBlockConnectionUpdate,
+)
+from src.models.sqlmodels.user import User
 from src.models.dependency import get_session
+
+
 class AutomationController:
     tags = ["automation"]
     router = APIRouter(tags=tags)
+
+    @staticmethod
+    @router.post("/", response_model=Automation, status_code=status.HTTP_201_CREATED)
+    async def create_automation(
+        current_user: Annotated[
+            User,
+            Security(
+                AuthCRUD.get_current_user_with_access(),
+            ),
+        ],
+        automation_data: AutomationCreate,
+        db: AsyncSession = Depends(get_session),
+    ):
+        return await AutomationCRUD.create(current_user,automation_data, db)
+
+    @staticmethod
+    @router.put("/{automation_id}", response_model=Automation, status_code=status.HTTP_200_OK)
+    async def update_automation(
+        current_user: Annotated[
+            User,
+            Security(
+                AuthCRUD.get_current_user_with_access(),
+            ),
+        ],
+        automation_id: str,
+        automation_data: AutomationUpdate,
+        db: AsyncSession = Depends(get_session),
+    ):
+        return await AutomationCRUD.update(current_user, automation_id, automation_data, db)
+
+    @staticmethod
+    @router.delete("/{automation_id}", status_code=status.HTTP_200_OK)
+    async def delete_automation(
+        current_user: Annotated[
+            User,
+            Security(
+                AuthCRUD.get_current_user_with_access(),
+            ),
+        ],
+        automation_id: str,
+        db: AsyncSession = Depends(get_session),
+    ):
+        return await AutomationCRUD.delete(current_user, automation_id, db)
+
+    @staticmethod
+    @router.get("/{automation_id}", response_model=Automation, status_code=status.HTTP_200_OK)
+    async def get_automation(
+        current_user: Annotated[
+            User,
+            Security(
+                AuthCRUD.get_current_user_with_access(),
+            ),
+        ],
+        automation_id: str,
+        db: AsyncSession = Depends(get_session),
+    ):
+        return await AutomationCRUD.get_by_id(current_user, automation_id, db)
+
+    @staticmethod
+    @router.get("/", response_model=List[Automation], status_code=status.HTTP_200_OK)
+    async def get_automations(
+        current_user: Annotated[
+            User,
+            Security(
+                AuthCRUD.get_current_user_with_access(),
+            ),
+        ],
+        skip: int = 0,
+        limit: int = 100,
+        db: AsyncSession = Depends(get_session),
+    ):
+        return await AutomationCRUD.get_multiple(current_user, skip, limit, db)
+
+    # Block endpoints
+    @staticmethod
+    @router.post("/block/", response_model=AutomationBlock, status_code=status.HTTP_201_CREATED)
+    async def create_automation_block(
+        current_user: Annotated[
+            User,
+            Security(
+                AuthCRUD.get_current_user_with_access(),
+            ),
+        ],
+        block_data: AutomationBlockCreate,
+        db: AsyncSession = Depends(get_session),
+    ):
+        return await AutomationBlockCRUD.create(current_user, block_data, db)
+
+    @staticmethod
+    @router.put("/block/{block_id}", response_model=AutomationBlock, status_code=status.HTTP_200_OK)
+    async def update_automation_block(
+        current_user: Annotated[
+            User,
+            Security(
+                AuthCRUD.get_current_user_with_access(),
+            ),
+        ],
+        block_id: str,
+        block_data: AutomationBlockUpdate,
+        db: AsyncSession = Depends(get_session),
+    ):
+        return await AutomationBlockCRUD.update(current_user, block_id, block_data, db)
+
+    @staticmethod
+    @router.delete("/block/{block_id}", status_code=status.HTTP_200_OK)
+    async def delete_automation_block(
+        current_user: Annotated[
+            User,
+            Security(
+                AuthCRUD.get_current_user_with_access(),
+            ),
+        ],
+        block_id: str,
+        db: AsyncSession = Depends(get_session),
+    ):
+        return await AutomationBlockCRUD.delete(current_user, block_id, db)
+
+    @staticmethod
+    @router.get("/block/{block_id}", response_model=AutomationBlock, status_code=status.HTTP_200_OK)
+    async def get_automation_block(
+        current_user: Annotated[
+            User,
+            Security(
+                AuthCRUD.get_current_user_with_access(),
+            ),
+        ],
+        block_id: str,
+        db: AsyncSession = Depends(get_session),
+    ):
+        return await AutomationBlockCRUD.get_by_id(current_user, block_id, db)
+
+    @staticmethod
+    @router.get("/{automation_id}/blocks/", response_model=List[AutomationBlock], status_code=status.HTTP_200_OK)
+    async def get_automation_blocks(
+        current_user: Annotated[
+            User,
+            Security(
+                AuthCRUD.get_current_user_with_access(),
+            ),
+        ],
+        automation_id: str,
+        skip: int = 0,
+        limit: int = 100,
+        db: AsyncSession = Depends(get_session),
+    ):
+        return await AutomationBlockCRUD.get_multiple(current_user, automation_id, skip, limit, db)
+
+    # Connection endpoints
+    @staticmethod
+    @router.post("/connection/", response_model=AutomationBlockConnection, status_code=status.HTTP_201_CREATED)
+    async def create_automation_block_connection(
+        current_user: Annotated[
+            User,
+            Security(
+                AuthCRUD.get_current_user_with_access(),
+            ),
+        ],
+        connection_data: AutomationBlockConnectionCreate,
+        db: AsyncSession = Depends(get_session),
+    ):
+        return await AutomationBlockConnectionCRUD.create(current_user, connection_data, db)
+
+    @staticmethod
+    @router.put("/connection/{connection_id}", response_model=AutomationBlockConnection, status_code=status.HTTP_200_OK)
+    async def update_automation_block_connection(
+        current_user: Annotated[
+            User,
+            Security(
+                AuthCRUD.get_current_user_with_access(),
+            ),
+        ],
+        connection_id: str,
+        connection_data: AutomationBlockConnectionUpdate,
+        db: AsyncSession = Depends(get_session),
+    ):
+        return await AutomationBlockConnectionCRUD.update(current_user, connection_id, connection_data, db)
+
+    @staticmethod
+    @router.delete("/connection/{connection_id}", status_code=status.HTTP_200_OK)
+    async def delete_automation_block_connection(
+        current_user: Annotated[
+            User,
+            Security(
+                AuthCRUD.get_current_user_with_access(),
+            ),
+        ],
+        connection_id: str,
+        db: AsyncSession = Depends(get_session),
+    ):
+        return await AutomationBlockConnectionCRUD.delete(current_user, connection_id, db)
+
+    @staticmethod
+    @router.get("/connection/{connection_id}", response_model=AutomationBlockConnection, status_code=status.HTTP_200_OK)
+    async def get_automation_block_connection(
+        current_user: Annotated[
+            User,
+            Security(
+                AuthCRUD.get_current_user_with_access(),
+            ),
+        ],
+        connection_id: str,
+        db: AsyncSession = Depends(get_session),
+    ):
+        return await AutomationBlockConnectionCRUD.get_by_id(current_user, connection_id, db)
+
+    @staticmethod
+    @router.get("/{automation_id}/connections/", response_model=List[AutomationBlockConnection], status_code=status.HTTP_200_OK)
+    async def get_automation_block_connections(
+        current_user: Annotated[
+            User,
+            Security(
+                AuthCRUD.get_current_user_with_access(),
+            ),
+        ],
+        automation_id: str,
+        skip: int = 0,
+        limit: int = 100,
+        db: AsyncSession = Depends(get_session),
+    ):
+        return await AutomationBlockConnectionCRUD.get_multiple(current_user, automation_id, skip, limit, db)

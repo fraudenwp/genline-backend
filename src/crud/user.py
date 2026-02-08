@@ -56,22 +56,12 @@ class UserCRUD:
         result = await db.execute(query)
         return result.scalar_one_or_none()
 
-    @staticmethod
-    async def get_by_email(email: str, db: AsyncSession):
-        result = await db.execute(
-            select(User).where(
-                (User.email == email) | (User.username == email),
-                User.disabled == False,  # noqa
-            )  # noqa
-        )  # noqa
-
-        return result.scalar_one_or_none()
 
     @staticmethod
     async def get_by_username(identifier: str, db: AsyncSession):
         result = await db.execute(
             select(User).where(
-                (User.username == identifier) | (User.email == identifier),
+                (User.username == identifier),
                 (User.disabled == False),  # noqa
             )
         )
