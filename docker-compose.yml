@@ -75,6 +75,8 @@ services:
     environment:
       <<: *common-env
       COMMAND: worker
+    expose:
+      - 6909
     deploy:
       resources:
         limits:
@@ -105,10 +107,8 @@ services:
         "--maxmemory-policy",
         "allkeys-lru",
       ]
-    ports:
-      - "6909:6909"
     expose:
-      - 6909
+      - 6379
     networks:
       - genline_network
     deploy:
