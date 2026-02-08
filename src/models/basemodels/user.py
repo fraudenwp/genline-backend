@@ -1,9 +1,7 @@
-from datetime import datetime
 import re
-from typing import Any, Dict, List, Optional
+from typing import Optional
 
 from pydantic import BaseModel
-
 
 
 class ResponseBase(BaseModel):
@@ -29,6 +27,7 @@ class AccessToken(BaseModel):
 
 class TokenData(BaseModel):
     username: Optional[str]
+
 
 class PasswordValidator:
     @staticmethod

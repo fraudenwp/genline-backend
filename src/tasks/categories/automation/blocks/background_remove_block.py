@@ -1,6 +1,7 @@
 """
 Background Remove Block Task - Remove background from an image using WiroAI.
 """
+
 from typing import Dict, Any, Optional
 from src.tasks.taskiq_setup import broker
 from src.models.sqlmodels.automation import AutomationBlock
@@ -15,8 +16,7 @@ from uuid import uuid4
 
 @broker.task
 async def execute_background_remove_block(
-    block: AutomationBlock,
-    input_data: Optional[Dict[str, Any]] = None
+    block: AutomationBlock, input_data: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
     """
     Execute background remove block using WiroAI service.
@@ -42,7 +42,9 @@ async def execute_background_remove_block(
         logger.info(f"Executing background remove block {block.id}")
 
         if not input_data or "data" not in input_data:
-            raise ValueError("Background remove block requires an image URL from a previous block")
+            raise ValueError(
+                "Background remove block requires an image URL from a previous block"
+            )
 
         image_url = input_data.get("data", {}).get("url", "")
         if not image_url:
@@ -80,7 +82,7 @@ async def execute_background_remove_block(
                 key=r2_key,
                 extra_args={
                     "ContentType": outputs[0].get("contenttype", "image/png"),
-                }
+                },
             )
 
         async with S3ClientWrapper() as s3:
@@ -99,7 +101,7 @@ async def execute_background_remove_block(
                 "r2_key": r2_key,
                 "original_url": image_url,
                 "wiro_task_id": result.get("id"),
-            }
+            },
         }
 
     except Exception as e:

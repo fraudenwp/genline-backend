@@ -1,6 +1,7 @@
 """
 Execute complete automation workflow.
 """
+
 from datetime import datetime
 from typing import Optional
 from sqlalchemy import select
@@ -13,7 +14,9 @@ from src.models.sqlmodels.automation import (
     AutomationExecution,
     AutomationExecutionCreate,
 )
-from src.tasks.categories.automation.execute_automation_block import execute_automation_block_task
+from src.tasks.categories.automation.execute_automation_block import (
+    execute_automation_block_task,
+)
 from src.utils.logger import logger
 
 
@@ -41,14 +44,15 @@ async def execute_automation_task(
         async with db.get_long_running_session_context() as session:
             # Verify automation exists and belongs to user
             automation_query = select(Automation).where(
-                Automation.id == automation_id,
-                Automation.user_id == user_id
+                Automation.id == automation_id, Automation.user_id == user_id
             )
             automation_result = await session.execute(automation_query)
             automation = automation_result.scalar_one_or_none()
 
             if not automation:
-                raise ValueError(f"Automation {automation_id} not found for user {user_id}")
+                raise ValueError(
+                    f"Automation {automation_id} not found for user {user_id}"
+                )
 
             # Create execution record
             execution = AutomationExecution(
@@ -63,7 +67,9 @@ async def execute_automation_task(
             await session.refresh(execution)
             execution_id = execution.id
 
-            logger.info(f"Starting automation execution {execution_id} for automation {automation_id}")
+            logger.info(
+                f"Starting automation execution {execution_id} for automation {automation_id}"
+            )
 
             # Determine starting blocks
             if starting_block_id:
@@ -84,14 +90,17 @@ async def execute_automation_task(
 
                 # Get all blocks that have incoming connections
                 connections_query = select(AutomationBlockConnection.to_block_id).where(
-                    AutomationBlockConnection.from_block_id.in_([b.id for b in all_blocks])
+                    AutomationBlockConnection.from_block_id.in_(
+                        [b.id for b in all_blocks]
+                    )
                 )
                 connections_result = await session.execute(connections_query)
                 blocks_with_incoming = {row[0] for row in connections_result.fetchall()}
 
                 # Entry blocks are those without incoming connections
                 starting_blocks = [
-                    block.id for block in all_blocks
+                    block.id
+                    for block in all_blocks
                     if block.id not in blocks_with_incoming
                 ]
 
@@ -99,7 +108,9 @@ async def execute_automation_task(
                     # If no entry blocks found, all blocks might be in a cycle
                     # Use the first block as starting point
                     starting_blocks = [all_blocks[0].id]
-                    logger.warning(f"No entry blocks found, starting with first block: {starting_blocks[0]}")
+                    logger.warning(
+                        f"No entry blocks found, starting with first block: {starting_blocks[0]}"
+                    )
                 else:
                     logger.info(f"Found {len(starting_blocks)} entry blocks")
 
@@ -109,7 +120,9 @@ async def execute_automation_task(
                 await execute_automation_block_task.kiq(
                     execution_id=execution_id,
                     block_id=block_id,
-                    input_data={"runtime_input": runtime_input} if runtime_input else None,
+                    input_data={"runtime_input": runtime_input}
+                    if runtime_input
+                    else None,
                 )
 
             return {

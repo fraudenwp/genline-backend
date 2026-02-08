@@ -1,6 +1,7 @@
 """
 Style Block Task - Defines style constraints and enriches prompts.
 """
+
 from typing import Dict, Any, Optional
 from src.tasks.taskiq_setup import broker
 from src.models.sqlmodels.automation import AutomationBlock
@@ -8,13 +9,13 @@ from src.utils.logger import logger
 
 # Aspect ratio → pixel dimensions mapping
 ASPECT_RATIO_DIMENSIONS = {
-    "1:1":  (1024, 1024),
+    "1:1": (1024, 1024),
     "16:9": (1792, 1024),
     "9:16": (1024, 1792),
-    "4:3":  (1024, 768),
-    "3:4":  (768, 1024),
-    "3:2":  (1536, 1024),
-    "2:3":  (1024, 1536),
+    "4:3": (1024, 768),
+    "3:4": (768, 1024),
+    "3:2": (1536, 1024),
+    "2:3": (1024, 1536),
 }
 
 STYLE_MAP = {
@@ -75,8 +76,7 @@ COLOR_MAP = {
 
 @broker.task
 async def execute_style_block(
-    block: AutomationBlock,
-    input_data: Optional[Dict[str, Any]] = None
+    block: AutomationBlock, input_data: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
     """
     Execute style block - enriches prompt with comprehensive style parameters.
@@ -133,7 +133,7 @@ async def execute_style_block(
                 "negative_prompt": negative_prompt,
                 "style": style,
                 "original_prompt": base_prompt,
-            }
+            },
         }
 
     except Exception as e:

@@ -2,6 +2,7 @@
 Seed pre-built automation templates for a user.
 Each template contains 2 image-generator blocks (qwen + nano-banana-pro).
 """
+
 from typing import List
 from uuid import uuid4
 
@@ -347,7 +348,9 @@ async def seed_templates_task(user_id: str):
 
         for template in TEMPLATES:
             if template["name"] in existing_names:
-                logger.info(f"Template '{template['name']}' already exists for user {user_id}, skipping")
+                logger.info(
+                    f"Template '{template['name']}' already exists for user {user_id}, skipping"
+                )
                 continue
 
             # 1. Create automation

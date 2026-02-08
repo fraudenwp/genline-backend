@@ -1,6 +1,7 @@
 """
 Input Block Task - Provides input data to automation workflow.
 """
+
 from typing import Dict, Any, Optional
 from src.tasks.taskiq_setup import broker
 from src.models.sqlmodels.automation import AutomationBlock
@@ -9,8 +10,7 @@ from src.utils.logger import logger
 
 @broker.task
 async def execute_input_block(
-    block: AutomationBlock,
-    input_data: Optional[Dict[str, Any]] = None
+    block: AutomationBlock, input_data: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
     """
     Execute input block - provides static or dynamic input to the workflow.
@@ -38,13 +38,15 @@ async def execute_input_block(
             structured_input = config.get("structuredInput", {})
             prompt = structured_input.get("prompt", "")
 
-        logger.info(f"Input block providing prompt: {prompt[:50] if prompt else 'empty'}...")
+        logger.info(
+            f"Input block providing prompt: {prompt[:50] if prompt else 'empty'}..."
+        )
 
         return {
             "output_type": "text",
             "data": {
                 "text": prompt,
-            }
+            },
         }
 
     except Exception as e:

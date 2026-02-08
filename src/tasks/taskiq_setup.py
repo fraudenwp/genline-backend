@@ -8,7 +8,6 @@ from taskiq.schedule_sources import LabelScheduleSource
 from taskiq.serializers import ORJSONSerializer
 from taskiq_redis import (
     ListRedisScheduleSource,
-    RedisAsyncResultBackend,
     RedisStreamBroker,
 )
 
@@ -23,7 +22,6 @@ def ensure_cron_tasks_registered():
     """Import all scheduled (cron) task modules to register them with broker"""
     try:
         # Import all scheduled tasks
-        from src.tasks.categories.test.cron_test import cron_test_task
 
         # Note: Automation tasks are imported in WorkerStartupMiddleware to avoid circular imports
         # since they depend on the broker being fully initialized
@@ -44,9 +42,16 @@ class WorkerStartupMiddleware(TaskiqMiddleware):
             # Import automation tasks here to avoid circular imports
             # (they need the broker to be fully initialized first)
             # These imports register the tasks with the broker - they don't need to be used directly
-            from src.tasks.categories.automation.execute_automation import execute_automation_task  # noqa: F401
-            from src.tasks.categories.automation.execute_automation_block import execute_automation_block_task  # noqa: F401
-            from src.tasks.categories.templates.seed_templates import seed_templates_task  # noqa: F401
+            from src.tasks.categories.automation.execute_automation import (
+                execute_automation_task,
+            )  # noqa: F401
+            from src.tasks.categories.automation.execute_automation_block import (
+                execute_automation_block_task,
+            )  # noqa: F401
+            from src.tasks.categories.templates.seed_templates import (
+                seed_templates_task,
+            )  # noqa: F401
+
             logger.info("Automation tasks registered successfully")
 
             # Execute the startup tasks
@@ -160,7 +165,6 @@ class TaskLoggingMiddleware(TaskiqMiddleware):
 
     async def post_save(self, message: TaskiqMessage, result: Any) -> None:
         pass
-
 
 
 # =============================================================================

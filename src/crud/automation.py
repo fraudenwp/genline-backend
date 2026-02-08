@@ -1,5 +1,3 @@
-from typing import List
-
 from fastapi import HTTPException, status
 from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,16 +27,16 @@ class AutomationCRUD:
         db: AsyncSession,
     ):
         try:
-            new_automation = Automation(**automation_data.model_dump(), user_id=current_user.id)
+            new_automation = Automation(
+                **automation_data.model_dump(), user_id=current_user.id
+            )
             db.add(new_automation)
             await db.commit()
             return new_automation
         except Exception as e:
             await db.rollback()
             logger.error(f"Error creating automation: {e}")
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)
-            )
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
     @staticmethod
     async def update(
@@ -50,7 +48,10 @@ class AutomationCRUD:
         try:
             stmt = (
                 update(Automation)
-                .where(Automation.id == automation_id, Automation.user_id == current_user.id)
+                .where(
+                    Automation.id == automation_id,
+                    Automation.user_id == current_user.id,
+                )
                 .values(**automation_data.model_dump(exclude_unset=True))
                 .returning(Automation)
             )
@@ -68,16 +69,13 @@ class AutomationCRUD:
         except Exception as e:
             await db.rollback()
             logger.error(f"Error updating automation: {e}")
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)
-            )
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
     @staticmethod
     async def delete(current_user: User, automation_id: str, db: AsyncSession):
         try:
             stmt = delete(Automation).where(
-                Automation.id == automation_id,
-                Automation.user_id == current_user.id
+                Automation.id == automation_id, Automation.user_id == current_user.id
             )
             result = await db.execute(stmt)
             await db.commit()
@@ -92,16 +90,13 @@ class AutomationCRUD:
         except Exception as e:
             await db.rollback()
             logger.error(f"Error deleting automation: {e}")
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)
-            )
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
     @staticmethod
     async def get_by_id(current_user: User, automation_id: str, db: AsyncSession):
         try:
             query = select(Automation).where(
-                Automation.id == automation_id,
-                Automation.user_id == current_user.id
+                Automation.id == automation_id, Automation.user_id == current_user.id
             )
             result = await db.execute(query)
             automation = result.scalar_one_or_none()
@@ -149,15 +144,14 @@ class AutomationBlockCRUD:
             # Verify automation belongs to user
             automation_query = select(Automation).where(
                 Automation.id == block_data.automation_id,
-                Automation.user_id == current_user.id
+                Automation.user_id == current_user.id,
             )
             automation_result = await db.execute(automation_query)
             automation = automation_result.scalar_one_or_none()
 
             if not automation:
                 raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Automation not found"
+                    status_code=status.HTTP_404_NOT_FOUND, detail="Automation not found"
                 )
 
             new_block = AutomationBlock(**block_data.model_dump())
@@ -170,9 +164,7 @@ class AutomationBlockCRUD:
         except Exception as e:
             await db.rollback()
             logger.error(f"Error creating automation block: {e}")
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)
-            )
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
     @staticmethod
     async def update(
@@ -183,9 +175,13 @@ class AutomationBlockCRUD:
     ):
         try:
             # Verify block belongs to user's automation
-            query = select(AutomationBlock).join(Automation).where(
-                AutomationBlock.id == block_id,
-                Automation.user_id == current_user.id
+            query = (
+                select(AutomationBlock)
+                .join(Automation)
+                .where(
+                    AutomationBlock.id == block_id,
+                    Automation.user_id == current_user.id,
+                )
             )
             result = await db.execute(query)
             block = result.scalar_one_or_none()
@@ -193,7 +189,7 @@ class AutomationBlockCRUD:
             if not block:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Automation block not found"
+                    detail="Automation block not found",
                 )
 
             stmt = (
@@ -210,17 +206,19 @@ class AutomationBlockCRUD:
         except Exception as e:
             await db.rollback()
             logger.error(f"Error updating automation block: {e}")
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)
-            )
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
     @staticmethod
     async def delete(current_user: User, block_id: str, db: AsyncSession):
         try:
             # Verify block belongs to user's automation
-            query = select(AutomationBlock).join(Automation).where(
-                AutomationBlock.id == block_id,
-                Automation.user_id == current_user.id
+            query = (
+                select(AutomationBlock)
+                .join(Automation)
+                .where(
+                    AutomationBlock.id == block_id,
+                    Automation.user_id == current_user.id,
+                )
             )
             result = await db.execute(query)
             block = result.scalar_one_or_none()
@@ -228,7 +226,7 @@ class AutomationBlockCRUD:
             if not block:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Automation block not found"
+                    detail="Automation block not found",
                 )
 
             stmt = delete(AutomationBlock).where(AutomationBlock.id == block_id)
@@ -240,16 +238,18 @@ class AutomationBlockCRUD:
         except Exception as e:
             await db.rollback()
             logger.error(f"Error deleting automation block: {e}")
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)
-            )
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
     @staticmethod
     async def get_by_id(current_user: User, block_id: str, db: AsyncSession):
         try:
-            query = select(AutomationBlock).join(Automation).where(
-                AutomationBlock.id == block_id,
-                Automation.user_id == current_user.id
+            query = (
+                select(AutomationBlock)
+                .join(Automation)
+                .where(
+                    AutomationBlock.id == block_id,
+                    Automation.user_id == current_user.id,
+                )
             )
             result = await db.execute(query)
             block = result.scalar_one_or_none()
@@ -257,7 +257,7 @@ class AutomationBlockCRUD:
             if not block:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Automation block not found"
+                    detail="Automation block not found",
                 )
             return block
         except HTTPException:
@@ -279,21 +279,22 @@ class AutomationBlockCRUD:
         try:
             # Verify automation belongs to user
             automation_query = select(Automation).where(
-                Automation.id == automation_id,
-                Automation.user_id == current_user.id
+                Automation.id == automation_id, Automation.user_id == current_user.id
             )
             automation_result = await db.execute(automation_query)
             automation = automation_result.scalar_one_or_none()
 
             if not automation:
                 raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Automation not found"
+                    status_code=status.HTTP_404_NOT_FOUND, detail="Automation not found"
                 )
 
-            query = select(AutomationBlock).where(
-                AutomationBlock.automation_id == automation_id
-            ).offset(skip).limit(limit)
+            query = (
+                select(AutomationBlock)
+                .where(AutomationBlock.automation_id == automation_id)
+                .offset(skip)
+                .limit(limit)
+            )
             result = await db.execute(query)
             return result.scalars().all()
         except HTTPException:
@@ -314,13 +315,21 @@ class AutomationBlockConnectionCRUD:
     ):
         try:
             # Verify both blocks belong to user's automation
-            from_block_query = select(AutomationBlock).join(Automation).where(
-                AutomationBlock.id == connection_data.from_block_id,
-                Automation.user_id == current_user.id
+            from_block_query = (
+                select(AutomationBlock)
+                .join(Automation)
+                .where(
+                    AutomationBlock.id == connection_data.from_block_id,
+                    Automation.user_id == current_user.id,
+                )
             )
-            to_block_query = select(AutomationBlock).join(Automation).where(
-                AutomationBlock.id == connection_data.to_block_id,
-                Automation.user_id == current_user.id
+            to_block_query = (
+                select(AutomationBlock)
+                .join(Automation)
+                .where(
+                    AutomationBlock.id == connection_data.to_block_id,
+                    Automation.user_id == current_user.id,
+                )
             )
 
             from_result = await db.execute(from_block_query)
@@ -332,12 +341,13 @@ class AutomationBlockConnectionCRUD:
             if not from_block or not to_block:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
-                    detail="One or both blocks not found"
+                    detail="One or both blocks not found",
                 )
 
             # Check if connection already exists (prevent duplicates)
             existing_query = select(AutomationBlockConnection).where(
-                AutomationBlockConnection.from_block_id == connection_data.from_block_id,
+                AutomationBlockConnection.from_block_id
+                == connection_data.from_block_id,
                 AutomationBlockConnection.to_block_id == connection_data.to_block_id,
             )
             existing_result = await db.execute(existing_query)
@@ -355,9 +365,7 @@ class AutomationBlockConnectionCRUD:
         except Exception as e:
             await db.rollback()
             logger.error(f"Error creating automation block connection: {e}")
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)
-            )
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
     @staticmethod
     async def update(
@@ -370,11 +378,14 @@ class AutomationBlockConnectionCRUD:
             # Verify connection belongs to user's automation
             query = (
                 select(AutomationBlockConnection)
-                .join(AutomationBlock, AutomationBlockConnection.from_block_id == AutomationBlock.id)
+                .join(
+                    AutomationBlock,
+                    AutomationBlockConnection.from_block_id == AutomationBlock.id,
+                )
                 .join(Automation)
                 .where(
                     AutomationBlockConnection.id == connection_id,
-                    Automation.user_id == current_user.id
+                    Automation.user_id == current_user.id,
                 )
             )
             result = await db.execute(query)
@@ -383,7 +394,7 @@ class AutomationBlockConnectionCRUD:
             if not connection:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Automation block connection not found"
+                    detail="Automation block connection not found",
                 )
 
             stmt = (
@@ -400,9 +411,7 @@ class AutomationBlockConnectionCRUD:
         except Exception as e:
             await db.rollback()
             logger.error(f"Error updating automation block connection: {e}")
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)
-            )
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
     @staticmethod
     async def delete(current_user: User, connection_id: str, db: AsyncSession):
@@ -410,11 +419,14 @@ class AutomationBlockConnectionCRUD:
             # Verify connection belongs to user's automation
             query = (
                 select(AutomationBlockConnection)
-                .join(AutomationBlock, AutomationBlockConnection.from_block_id == AutomationBlock.id)
+                .join(
+                    AutomationBlock,
+                    AutomationBlockConnection.from_block_id == AutomationBlock.id,
+                )
                 .join(Automation)
                 .where(
                     AutomationBlockConnection.id == connection_id,
-                    Automation.user_id == current_user.id
+                    Automation.user_id == current_user.id,
                 )
             )
             result = await db.execute(query)
@@ -423,7 +435,7 @@ class AutomationBlockConnectionCRUD:
             if not connection:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Automation block connection not found"
+                    detail="Automation block connection not found",
                 )
 
             stmt = delete(AutomationBlockConnection).where(
@@ -437,20 +449,21 @@ class AutomationBlockConnectionCRUD:
         except Exception as e:
             await db.rollback()
             logger.error(f"Error deleting automation block connection: {e}")
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)
-            )
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
     @staticmethod
     async def get_by_id(current_user: User, connection_id: str, db: AsyncSession):
         try:
             query = (
                 select(AutomationBlockConnection)
-                .join(AutomationBlock, AutomationBlockConnection.from_block_id == AutomationBlock.id)
+                .join(
+                    AutomationBlock,
+                    AutomationBlockConnection.from_block_id == AutomationBlock.id,
+                )
                 .join(Automation)
                 .where(
                     AutomationBlockConnection.id == connection_id,
-                    Automation.user_id == current_user.id
+                    Automation.user_id == current_user.id,
                 )
             )
             result = await db.execute(query)
@@ -459,7 +472,7 @@ class AutomationBlockConnectionCRUD:
             if not connection:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Automation block connection not found"
+                    detail="Automation block connection not found",
                 )
             return connection
         except HTTPException:
@@ -481,21 +494,22 @@ class AutomationBlockConnectionCRUD:
         try:
             # Verify automation belongs to user
             automation_query = select(Automation).where(
-                Automation.id == automation_id,
-                Automation.user_id == current_user.id
+                Automation.id == automation_id, Automation.user_id == current_user.id
             )
             automation_result = await db.execute(automation_query)
             automation = automation_result.scalar_one_or_none()
 
             if not automation:
                 raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Automation not found"
+                    status_code=status.HTTP_404_NOT_FOUND, detail="Automation not found"
                 )
 
             query = (
                 select(AutomationBlockConnection)
-                .join(AutomationBlock, AutomationBlockConnection.from_block_id == AutomationBlock.id)
+                .join(
+                    AutomationBlock,
+                    AutomationBlockConnection.from_block_id == AutomationBlock.id,
+                )
                 .where(AutomationBlock.automation_id == automation_id)
                 .offset(skip)
                 .limit(limit)
@@ -523,16 +537,14 @@ class AutomationExecutionCRUD:
         try:
             # Verify automation belongs to user
             automation_query = select(Automation).where(
-                Automation.id == automation_id,
-                Automation.user_id == current_user.id
+                Automation.id == automation_id, Automation.user_id == current_user.id
             )
             automation_result = await db.execute(automation_query)
             automation = automation_result.scalar_one_or_none()
 
             if not automation:
                 raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Automation not found"
+                    status_code=status.HTTP_404_NOT_FOUND, detail="Automation not found"
                 )
 
             query = (
@@ -564,12 +576,19 @@ class GalleryCRUD:
         try:
             query = (
                 select(AutomationBlockExecution)
-                .join(AutomationExecution, AutomationBlockExecution.execution_id == AutomationExecution.id)
+                .join(
+                    AutomationExecution,
+                    AutomationBlockExecution.execution_id == AutomationExecution.id,
+                )
                 .where(AutomationExecution.user_id == current_user.id)
-                .where(or_(
-                    AutomationBlockExecution.output_data["output_type"].as_string() == "image_url",
-                    AutomationBlockExecution.output_data["output_type"].as_string() == "video_url",
-                ))
+                .where(
+                    or_(
+                        AutomationBlockExecution.output_data["output_type"].as_string()
+                        == "image_url",
+                        AutomationBlockExecution.output_data["output_type"].as_string()
+                        == "video_url",
+                    )
+                )
                 .order_by(AutomationBlockExecution.started_at.desc())
                 .offset(skip)
                 .limit(limit)
@@ -594,15 +613,14 @@ class AutomationBlockExecutionCRUD:
             # Verify execution belongs to user
             execution_query = select(AutomationExecution).where(
                 AutomationExecution.id == execution_id,
-                AutomationExecution.user_id == current_user.id
+                AutomationExecution.user_id == current_user.id,
             )
             execution_result = await db.execute(execution_query)
             execution = execution_result.scalar_one_or_none()
 
             if not execution:
                 raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Execution not found"
+                    status_code=status.HTTP_404_NOT_FOUND, detail="Execution not found"
                 )
 
             query = (

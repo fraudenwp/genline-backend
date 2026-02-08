@@ -1,6 +1,6 @@
-from typing import Annotated, List, Optional
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Security, UploadFile, status
+from fastapi import APIRouter, Depends, Form, Security, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.crud.auth import AuthCRUD
@@ -21,16 +21,12 @@ class UserController:
         password: str = Form(...),
         db: AsyncSession = Depends(get_session),
     ):
-        return await UserCRUD.create(
-            username, password, db
-        )
+        return await UserCRUD.create(username, password, db)
 
     @staticmethod
     @router.get("/user/{user_id}", response_model=User, status_code=status.HTTP_200_OK)
     async def get_user(user_id: str, db: AsyncSession = Depends(get_session)):
         return await UserCRUD.get_by_id(user_id, db)
-
-
 
     @staticmethod
     @router.get("/me/", response_model=User, status_code=status.HTTP_200_OK)
@@ -44,4 +40,3 @@ class UserController:
         db: AsyncSession = Depends(get_session),
     ):
         return await UserCRUD.get_me(current_user, db)
-

@@ -1,6 +1,5 @@
 import logging
 import sys
-import time
 import traceback
 from datetime import datetime
 
@@ -93,7 +92,6 @@ def setup_logging(json_logs: bool = False, log_level: str = "INFO"):
     root_logger = logging.getLogger()
     root_logger.addHandler(handler)
     root_logger.setLevel(log_level.upper())
-
 
     # Ensure SQLAlchemy logs only errors
     sqlalchemy_loggers = [

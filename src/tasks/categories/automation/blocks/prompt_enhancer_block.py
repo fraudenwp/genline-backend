@@ -1,6 +1,7 @@
 """
 Prompt Enhancer Block Task - Enhances text prompts using GPT-5 Nano.
 """
+
 from typing import Dict, Any, Optional
 from src.tasks.taskiq_setup import broker
 from src.models.sqlmodels.automation import AutomationBlock
@@ -10,8 +11,7 @@ from src.utils.logger import logger
 
 @broker.task
 async def execute_prompt_enhancer_block(
-    block: AutomationBlock,
-    input_data: Optional[Dict[str, Any]] = None
+    block: AutomationBlock, input_data: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
     """
     Execute prompt enhancer block using GPT-5 Nano.
@@ -29,7 +29,9 @@ async def execute_prompt_enhancer_block(
         logger.info(f"Executing prompt enhancer block {block.id}")
 
         if not input_data or "data" not in input_data:
-            raise ValueError("Prompt enhancer block requires text input from a previous block")
+            raise ValueError(
+                "Prompt enhancer block requires text input from a previous block"
+            )
 
         text = input_data.get("data", {}).get("text", "")
         if not text:
@@ -47,7 +49,7 @@ async def execute_prompt_enhancer_block(
             "data": {
                 "text": enhanced,
                 "original_text": text,
-            }
+            },
         }
 
     except Exception as e:

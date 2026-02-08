@@ -1,6 +1,7 @@
 """
 Video Generator Block Task - Generates videos using Kling V2.6 or Google Veo 3.1.
 """
+
 from typing import Dict, Any, Optional
 from src.tasks.taskiq_setup import broker
 from src.models.sqlmodels.automation import AutomationBlock
@@ -15,8 +16,7 @@ from uuid import uuid4
 
 @broker.task
 async def execute_video_generator_block(
-    block: AutomationBlock,
-    input_data: Optional[Dict[str, Any]] = None
+    block: AutomationBlock, input_data: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
     """
     Execute video generator block using Kling V2.6 or Google Veo 3.1.
@@ -49,7 +49,9 @@ async def execute_video_generator_block(
             image_url = input_d.get("url", "")
 
         if not prompt and not image_url:
-            raise ValueError("Video generator requires either a text prompt or an image input")
+            raise ValueError(
+                "Video generator requires either a text prompt or an image input"
+            )
 
         if not prompt:
             prompt = "Generate a video from this image"
@@ -120,7 +122,7 @@ async def execute_video_generator_block(
                 "r2_key": r2_key,
                 "prompt": prompt,
                 "model": model,
-            }
+            },
         }
 
     except Exception as e:

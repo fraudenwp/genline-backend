@@ -34,13 +34,13 @@ class WiroAIService:
         """
         message = f"{self.api_secret}{nonce}"
         signature = hmac.new(
-            self.api_key.encode(),
-            message.encode(),
-            hashlib.sha256
+            self.api_key.encode(), message.encode(), hashlib.sha256
         ).hexdigest()
         return signature
 
-    def _get_auth_headers(self, content_type: Optional[str] = "application/json") -> Dict[str, str]:
+    def _get_auth_headers(
+        self, content_type: Optional[str] = "application/json"
+    ) -> Dict[str, str]:
         """
         Generate authentication headers for WiroAI API.
 
@@ -71,6 +71,7 @@ class WiroAIService:
         Returns:
             Aspect ratio string (e.g., "1:1", "16:9")
         """
+
         # Calculate GCD for simplification
         def gcd(a: int, b: int) -> int:
             while b:
@@ -83,7 +84,17 @@ class WiroAIService:
 
         # Map to closest supported ratio
         ratio_str = f"{ratio_w}:{ratio_h}"
-        supported_ratios = ["1:1", "2:3", "3:2", "4:3", "3:4", "16:9", "9:16", "21:9", "9:21"]
+        supported_ratios = [
+            "1:1",
+            "2:3",
+            "3:2",
+            "4:3",
+            "3:4",
+            "16:9",
+            "9:16",
+            "21:9",
+            "9:21",
+        ]
 
         if ratio_str in supported_ratios:
             return ratio_str
@@ -225,7 +236,11 @@ class WiroAIService:
             result = response.json()
 
             if not result.get("result"):
-                error_msg = result.get("errors", ["Unknown error"])[0] if result.get("errors") else "Task submission failed"
+                error_msg = (
+                    result.get("errors", ["Unknown error"])[0]
+                    if result.get("errors")
+                    else "Task submission failed"
+                )
                 raise HTTPException(
                     status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                     detail=f"WiroAI task submission failed: {error_msg}",
@@ -235,7 +250,9 @@ class WiroAIService:
             return result
 
         except httpx.HTTPStatusError as e:
-            logger.error(f"WiroAI API error: {e.response.status_code} - {e.response.text}")
+            logger.error(
+                f"WiroAI API error: {e.response.status_code} - {e.response.text}"
+            )
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"WiroAI API error: {e.response.status_code}",
@@ -285,14 +302,18 @@ class WiroAIService:
                 result = response.json()
 
                 if not result.get("result") or not result.get("tasklist"):
-                    logger.warning(f"Invalid task detail response (attempt {attempt + 1}/{max_attempts})")
+                    logger.warning(
+                        f"Invalid task detail response (attempt {attempt + 1}/{max_attempts})"
+                    )
                     await asyncio.sleep(poll_interval)
                     continue
 
                 task = result["tasklist"][0]
                 task_status = task.get("status", "")
 
-                logger.info(f"Task {task_id} status: {task_status} (elapsed: {task.get('elapsedseconds', 0)}s)")
+                logger.info(
+                    f"Task {task_id} status: {task_status} (elapsed: {task.get('elapsedseconds', 0)}s)"
+                )
 
                 # Check if task is complete
                 if task_status in terminal_states:
@@ -309,7 +330,9 @@ class WiroAIService:
                 await asyncio.sleep(poll_interval)
 
             except httpx.HTTPStatusError as e:
-                logger.error(f"Error polling task status: {e.response.status_code} - {e.response.text}")
+                logger.error(
+                    f"Error polling task status: {e.response.status_code} - {e.response.text}"
+                )
                 await asyncio.sleep(poll_interval)
                 continue
             except HTTPException:
@@ -373,7 +396,9 @@ class WiroAIService:
             return await self._poll_task_status(task_id)
 
         except httpx.HTTPStatusError as e:
-            logger.error(f"WiroAI API error: {e.response.status_code} - {e.response.text}")
+            logger.error(
+                f"WiroAI API error: {e.response.status_code} - {e.response.text}"
+            )
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"WiroAI API error: {e.response.status_code}",
@@ -437,7 +462,10 @@ class WiroAIService:
             task = await self._poll_task_status(task_id)
 
             import json as _json
-            logger.error(f"GPT-5 Nano full task dump: {_json.dumps(task, default=str)[:2000]}")
+
+            logger.error(
+                f"GPT-5 Nano full task dump: {_json.dumps(task, default=str)[:2000]}"
+            )
 
             # Try direct text fields on the task object
             for field in ("content", "text", "message", "response", "answer"):
@@ -469,11 +497,13 @@ class WiroAIService:
 
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"GPT-5 Nano parse failed. Task dump in logs.",
+                detail="GPT-5 Nano parse failed. Task dump in logs.",
             )
 
         except httpx.HTTPStatusError as e:
-            logger.error(f"WiroAI API error: {e.response.status_code} - {e.response.text}")
+            logger.error(
+                f"WiroAI API error: {e.response.status_code} - {e.response.text}"
+            )
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"WiroAI API error: {e.response.status_code}",
@@ -533,20 +563,35 @@ class WiroAIService:
 
             result = response.json()
             if not result.get("result"):
-                error_msg = result.get("errors", ["Unknown error"])[0] if result.get("errors") else "Task submission failed"
-                raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Kling task failed: {error_msg}")
+                error_msg = (
+                    result.get("errors", ["Unknown error"])[0]
+                    if result.get("errors")
+                    else "Task submission failed"
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail=f"Kling task failed: {error_msg}",
+                )
 
             task_id = result.get("taskid")
             if not task_id:
-                raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="No task ID from Kling")
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="No task ID from Kling",
+                )
 
-            return await self._poll_task_status(task_id, max_attempts=120, poll_interval=5.0)
+            return await self._poll_task_status(
+                task_id, max_attempts=120, poll_interval=5.0
+            )
 
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"Error generating Kling video: {e}", exc_info=True)
-            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Error generating video with Kling")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Error generating video with Kling",
+            )
 
     async def generate_video_veo(
         self,
@@ -596,20 +641,35 @@ class WiroAIService:
 
             result = response.json()
             if not result.get("result"):
-                error_msg = result.get("errors", ["Unknown error"])[0] if result.get("errors") else "Task submission failed"
-                raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Veo task failed: {error_msg}")
+                error_msg = (
+                    result.get("errors", ["Unknown error"])[0]
+                    if result.get("errors")
+                    else "Task submission failed"
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail=f"Veo task failed: {error_msg}",
+                )
 
             task_id = result.get("taskid")
             if not task_id:
-                raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="No task ID from Veo")
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="No task ID from Veo",
+                )
 
-            return await self._poll_task_status(task_id, max_attempts=120, poll_interval=5.0)
+            return await self._poll_task_status(
+                task_id, max_attempts=120, poll_interval=5.0
+            )
 
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"Error generating Veo video: {e}", exc_info=True)
-            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Error generating video with Veo")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Error generating video with Veo",
+            )
 
     async def generate_image(
         self,
@@ -678,7 +738,9 @@ class WiroAIService:
             # Poll until completion
             task_result = await self._poll_task_status(task_id)
 
-            logger.info(f"Image generation completed: {len(task_result.get('outputs', []))} outputs")
+            logger.info(
+                f"Image generation completed: {len(task_result.get('outputs', []))} outputs"
+            )
             return task_result
 
         except HTTPException:

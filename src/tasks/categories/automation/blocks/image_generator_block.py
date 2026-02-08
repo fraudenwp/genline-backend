@@ -1,6 +1,7 @@
 """
 Image Generator Block Task - Generate images using WiroAI.
 """
+
 from typing import Dict, Any, Optional
 from src.tasks.taskiq_setup import broker
 from src.models.sqlmodels.automation import AutomationBlock
@@ -15,8 +16,7 @@ from uuid import uuid4
 
 @broker.task
 async def execute_image_generator_block(
-    block: AutomationBlock,
-    input_data: Optional[Dict[str, Any]] = None
+    block: AutomationBlock, input_data: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
     """
     Execute image generator block using WiroAI service.
@@ -108,7 +108,7 @@ async def execute_image_generator_block(
                 key=r2_key,
                 extra_args={
                     "ContentType": outputs[0].get("contenttype", "image/png"),
-                }
+                },
             )
 
         # Generate presigned URL for the uploaded image
@@ -131,7 +131,7 @@ async def execute_image_generator_block(
                 "height": height,
                 "wiro_task_id": result.get("id"),
                 "generation_time": result.get("elapsedseconds"),
-            }
+            },
         }
 
     except Exception as e:

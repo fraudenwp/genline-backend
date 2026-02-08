@@ -10,7 +10,6 @@ from fastapi.security import (
 from jose import JWTError, jwt
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import select
 from starlette import status
 
 from src.constants.config import (
@@ -29,8 +28,6 @@ from src.models.basemodels.user import (
 )
 from src.models.sqlmodels.user import User
 from src.models.dependency import get_session
-
-from src.utils.logger import logger
 
 
 class AuthCRUD:
@@ -139,8 +136,6 @@ class AuthCRUD:
     ):
         from src.crud.user import UserCRUD
 
-        
-        authenticate_value = "Bearer"
         credentials_exception = HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Could not validate credentials",
@@ -179,4 +174,3 @@ class AuthCRUD:
 
         password = "".join(random.choices(characters, k=length))
         return password
-

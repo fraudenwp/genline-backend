@@ -1,6 +1,7 @@
 """
 Execute automation block and trigger connected blocks.
 """
+
 from datetime import datetime
 from typing import Dict, Any, Optional
 from sqlalchemy import select
@@ -13,18 +14,25 @@ from src.models.sqlmodels.automation import (
     AutomationBlockExecutionCreate,
     AutomationExecution,
 )
-from src.tasks.categories.automation.blocks.background_remove_block import execute_background_remove_block
-from src.tasks.categories.automation.blocks.image_generator_block import execute_image_generator_block
+from src.tasks.categories.automation.blocks.background_remove_block import (
+    execute_background_remove_block,
+)
+from src.tasks.categories.automation.blocks.image_generator_block import (
+    execute_image_generator_block,
+)
 from src.tasks.categories.automation.blocks.input_block import execute_input_block
-from src.tasks.categories.automation.blocks.prompt_enhancer_block import execute_prompt_enhancer_block
+from src.tasks.categories.automation.blocks.prompt_enhancer_block import (
+    execute_prompt_enhancer_block,
+)
 from src.tasks.categories.automation.blocks.style_block import execute_style_block
-from src.tasks.categories.automation.blocks.video_generator_block import execute_video_generator_block
+from src.tasks.categories.automation.blocks.video_generator_block import (
+    execute_video_generator_block,
+)
 from src.utils.logger import logger
 
 
 async def execute_block_by_type(
-    block: AutomationBlock,
-    input_data: Optional[Dict[str, Any]] = None
+    block: AutomationBlock, input_data: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
     """
     Route block execution to appropriate block-specific task.
@@ -58,9 +66,7 @@ async def execute_block_by_type(
 
 @broker.task
 async def execute_automation_block_task(
-    execution_id: str,
-    block_id: str,
-    input_data: Optional[Dict[str, Any]] = None
+    execution_id: str, block_id: str, input_data: Optional[Dict[str, Any]] = None
 ):
     """
     Execute a single automation block and trigger connected blocks.
@@ -99,7 +105,9 @@ async def execute_automation_block_task(
             await session.refresh(block_execution)
             block_execution_id = block_execution.id
 
-            logger.info(f"Starting block execution {block_execution_id} for block {block_id}")
+            logger.info(
+                f"Starting block execution {block_execution_id} for block {block_id}"
+            )
 
             # Execute the block based on its type
             output = await execute_block_by_type(block, input_data)
@@ -137,7 +145,9 @@ async def execute_automation_block_task(
             else:
                 # This is a terminal block (no outgoing connections)
                 # Check if all blocks in this execution are completed
-                logger.info(f"Terminal block reached, checking if automation execution is complete")
+                logger.info(
+                    "Terminal block reached, checking if automation execution is complete"
+                )
 
                 # Get all block executions for this automation execution
                 all_blocks_query = select(AutomationBlockExecution).where(
@@ -148,8 +158,7 @@ async def execute_automation_block_task(
 
                 # Check if all blocks are completed or failed
                 all_done = all(
-                    be.status in ["completed", "failed"]
-                    for be in all_block_executions
+                    be.status in ["completed", "failed"] for be in all_block_executions
                 )
 
                 if all_done:
@@ -163,11 +172,12 @@ async def execute_automation_block_task(
                     if automation_execution:
                         # Check if any block failed
                         any_failed = any(
-                            be.status == "failed"
-                            for be in all_block_executions
+                            be.status == "failed" for be in all_block_executions
                         )
 
-                        automation_execution.status = "failed" if any_failed else "completed"
+                        automation_execution.status = (
+                            "failed" if any_failed else "completed"
+                        )
                         automation_execution.completed_at = datetime.now()
                         await session.commit()
 

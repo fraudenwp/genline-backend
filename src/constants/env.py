@@ -18,7 +18,6 @@ if "production" in BASE_URL:
     ENV_NAME = "PRODUCTION"
 
 
-
 # Check if VALKEY_WORKER_URL is provided directly (e.g., from Terraform/ECS)
 VALKEY_WORKER_URL = os.getenv("VALKEY_WORKER_URL", "redis://valkey-worker:6379")
 
@@ -57,6 +56,7 @@ def _get_valkey_url_with_db(base_url: str, db_index: int) -> str:
         )
     )
     return f"{base_url_clean}/{db_index}"
+
 
 VALKEY_WEBSOCKET_URL = _get_valkey_url_with_db(VALKEY_WORKER_URL, 5)
 

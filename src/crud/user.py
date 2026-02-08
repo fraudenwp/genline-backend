@@ -1,15 +1,8 @@
-from datetime import datetime, timezone
-from typing import List, Optional
-
-from fastapi import HTTPException, UploadFile, status
-from sqlalchemy import delete, func, select, update
+from fastapi import HTTPException, status
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.constants.config import pwd_context
-from src.constants.env import R2_BUCKET_NAME
-from src.models.basemodels.user import (
-    UserResponse,
-)
 
 from src.models.sqlmodels.user import User
 
@@ -28,7 +21,6 @@ class UserCRUD:
         db: AsyncSession,
     ):
         try:
-
             new_user = User(
                 username=username,
                 hashed_password=UserCRUD.get_password_hash(password),
@@ -55,7 +47,6 @@ class UserCRUD:
         query = select(User).where(User.id == user_id, User.disabled == False)  # noqa
         result = await db.execute(query)
         return result.scalar_one_or_none()
-
 
     @staticmethod
     async def get_by_username(identifier: str, db: AsyncSession):

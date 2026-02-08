@@ -1,12 +1,10 @@
-from datetime import date, datetime, timezone
+from datetime import datetime
 from typing import Optional
 from uuid import uuid4
 
-from sqlalchemy import Column, DateTime
+from sqlalchemy import Column
 from sqlalchemy.dialects.postgresql import CITEXT
-from sqlalchemy.dialects.postgresql import ENUM as pgEnum
 from sqlmodel import Field, SQLModel
-
 
 
 class UserBase(SQLModel):
