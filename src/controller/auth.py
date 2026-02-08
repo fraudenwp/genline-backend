@@ -22,9 +22,18 @@ class AuthController:
         password: str = Form(...),
         db: AsyncSession = Depends(get_session),
     ):
+        from src.utils.logger import logger
+
         user = await UserCRUD.create(username, password, db)
+
         # Trigger template seeding in background
-        await seed_templates_task.kiq(user_id=user.id)
+        try:
+            await seed_templates_task.kiq(user_id=user.id)
+            logger.info(f"Template seeding task queued for user {user.id}")
+        except Exception as e:
+            logger.error(f"Failed to queue template seeding task: {e}", exc_info=True)
+            # Don't fail signup if task queueing fails
+
         return user
 
     @staticmethod

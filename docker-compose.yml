@@ -16,6 +16,8 @@ x-common-env: &common-env
   R2_BUCKET_NAME: ${R2_BUCKET_NAME}
   R2_ENDPOINT_URL: ${R2_ENDPOINT_URL}
   R2_REGION_NAME: ${R2_REGION_NAME}
+  WIROAI_API_KEY: ${WIROAI_API_KEY}
+  WIROAI_API_SECRET: ${WIROAI_API_SECRET}
 
 x-worker-env: &worker-env
   <<: *common-env
