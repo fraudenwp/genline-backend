@@ -63,3 +63,48 @@ class AutomationBlockConnectionCreate(AutomationBlockConnectionBase):
 class AutomationBlockConnectionUpdate(SQLModel):
     from_block_id: Optional[str] = None
     to_block_id: Optional[str] = None
+
+
+# ========== Automation Execution Models ==========
+
+class AutomationExecutionBase(SQLModel):
+    automation_id: str = Field(foreign_key="automation.id", ondelete="CASCADE")
+    status: str = Field(default="running", description="running, completed, failed")
+    error_message: Optional[str] = None
+
+class AutomationExecution(AutomationExecutionBase, table=True):
+    id: str = Field(default_factory=lambda: str(uuid4()), primary_key=True)
+    started_at: datetime = Field(default_factory=datetime.now)
+    completed_at: Optional[datetime] = None
+    user_id: str = Field(foreign_key="user.id")
+
+class AutomationExecutionCreate(AutomationExecutionBase):
+    pass
+
+class AutomationExecutionUpdate(SQLModel):
+    status: Optional[str] = None
+    error_message: Optional[str] = None
+    completed_at: Optional[datetime] = None
+
+
+class AutomationBlockExecutionBase(SQLModel):
+    execution_id: str = Field(foreign_key="automationexecution.id", ondelete="CASCADE")
+    block_id: str = Field(foreign_key="automationblock.id", ondelete="CASCADE")
+    status: str = Field(default="running", description="running, completed, failed")
+    input_data: Optional[Dict] = Field(default=None, sa_column=Column(JSON, nullable=True))
+    output_data: Optional[Dict] = Field(default=None, sa_column=Column(JSON, nullable=True))
+    error_message: Optional[str] = None
+
+class AutomationBlockExecution(AutomationBlockExecutionBase, table=True):
+    id: str = Field(default_factory=lambda: str(uuid4()), primary_key=True)
+    started_at: datetime = Field(default_factory=datetime.now)
+    completed_at: Optional[datetime] = None
+
+class AutomationBlockExecutionCreate(AutomationBlockExecutionBase):
+    pass
+
+class AutomationBlockExecutionUpdate(SQLModel):
+    status: Optional[str] = None
+    output_data: Optional[Dict] = None
+    error_message: Optional[str] = None
+    completed_at: Optional[datetime] = None

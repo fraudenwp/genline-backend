@@ -112,3 +112,6 @@ R2_ACCOUNT_ID = os.getenv("R2_ACCOUNT_ID", "r2_account_id")
 R2_BUCKET_NAME = os.getenv("R2_BUCKET_NAME", "r2_bucket_name")
 R2_ENDPOINT_URL = os.getenv("R2_ENDPOINT_URL", "r2_endpoint_url")
 R2_REGION_NAME = os.getenv("R2_REGION_NAME", "auto")
+
+WIROAI_API_KEY = os.getenv("WIROAI_API_KEY", "")
+WIROAI_API_SECRET = os.getenv("WIROAI_API_SECRET", "")

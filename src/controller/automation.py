@@ -247,3 +247,41 @@ class AutomationController:
         db: AsyncSession = Depends(get_session),
     ):
         return await AutomationBlockConnectionCRUD.get_multiple(current_user, automation_id, skip, limit, db)
+
+    # Execution endpoints
+    @staticmethod
+    @router.post("/{automation_id}/execute", status_code=status.HTTP_202_ACCEPTED)
+    async def execute_automation(
+        current_user: Annotated[
+            User,
+            Security(
+                AuthCRUD.get_current_user_with_access(),
+            ),
+        ],
+        automation_id: str,
+        starting_block_id: str = None,
+        db: AsyncSession = Depends(get_session),
+    ):
+        """
+        Execute an automation workflow.
+
+        Returns immediately after queueing the execution task.
+        """
+        # Dynamic import to avoid circular dependency
+        from src.tasks.categories.automation.execute_automation import execute_automation_task
+
+        # Verify automation exists and belongs to user
+        automation = await AutomationCRUD.get_by_id(current_user, automation_id, db)
+
+        # Queue execution task
+        await execute_automation_task.kiq(
+            automation_id=automation_id,
+            user_id=current_user.id,
+            starting_block_id=starting_block_id,
+        )
+
+        return {
+            "message": "Automation execution queued successfully",
+            "automation_id": automation_id,
+            "status": "queued"
+        }

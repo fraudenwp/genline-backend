@@ -20,11 +20,15 @@ setup_logging(json_logs=True, log_level="INFO")
 
 
 def ensure_cron_tasks_registered():
-    """Import all task modules to register them with broker"""
+    """Import all scheduled (cron) task modules to register them with broker"""
     try:
         # Import all scheduled tasks
         from src.tasks.categories.test.cron_test import cron_test_task
-        logger.info("All task modules imported successfully")
+
+        # Note: Automation tasks are imported dynamically to avoid circular imports
+        # They are registered when first called from the controller
+
+        logger.info("All scheduled task modules imported successfully")
     except Exception as e:
         logger.error(f"Error importing task modules: {e}")
         raise
