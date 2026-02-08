@@ -105,6 +105,8 @@ services:
         "--maxmemory-policy",
         "allkeys-lru",
       ]
+    ports:
+      - "6379:6379"
     expose:
       - 6379
     networks:
