@@ -37,6 +37,8 @@ services:
     environment:
       <<: *common-env
       COMMAND: web
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     deploy:
       resources:
         limits:
@@ -79,6 +81,8 @@ services:
       <<: *worker-env
       COMMAND: worker
       PYTHONDONTWRITEBYTECODE: 1
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     deploy:
       resources:
         limits:
