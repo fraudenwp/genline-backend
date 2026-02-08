@@ -8,6 +8,7 @@ from src.crud.auth import AuthCRUD
 from src.crud.user import UserCRUD
 from src.models.basemodels.user import AccessToken
 from src.models.dependency import get_session
+from src.tasks.categories.templates.seed_templates import seed_templates_task
 
 
 class AuthController:
@@ -21,7 +22,10 @@ class AuthController:
         password: str = Form(...),
         db: AsyncSession = Depends(get_session),
     ):
-        return await UserCRUD.create(username, password, db)
+        user = await UserCRUD.create(username, password, db)
+        # Trigger template seeding in background
+        await seed_templates_task.kiq(user_id=user.id)
+        return user
 
     @staticmethod
     @router.post(
