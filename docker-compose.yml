@@ -106,9 +106,9 @@ services:
         "allkeys-lru",
       ]
     ports:
-      - "6379:6379"
+      - "6909:6909"
     expose:
-      - 6379
+      - 6909
     networks:
       - genline_network
     deploy:
