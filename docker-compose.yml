@@ -47,11 +47,19 @@ services:
           memory: 2G
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8005/health', timeout=5)"]
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import requests; requests.get('http://localhost:8005/health', timeout=5)",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
+    networks:
+      - genline_network
     depends_on:
       valkey-worker:
         condition: service_started
@@ -80,6 +88,8 @@ services:
           cpus: "1.0"
           memory: 2G
     restart: unless-stopped
+    networks:
+      - genline_network
     depends_on:
       valkey-worker:
         condition: service_started
@@ -91,9 +101,18 @@ services:
 
   valkey-worker:
     image: valkey/valkey:8.1.4
-    command: ["valkey-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    command:
+      [
+        "valkey-server",
+        "--maxmemory",
+        "256mb",
+        "--maxmemory-policy",
+        "allkeys-lru",
+      ]
     expose:
       - 6379
+    networks:
+      - genline_network
     deploy:
       resources:
         limits:
@@ -121,5 +140,5 @@ volumes:
     name: genline_valkey_data
 
 networks:
-  default:
-    name: genline_network
+  genline_network:
+    driver: bridge
