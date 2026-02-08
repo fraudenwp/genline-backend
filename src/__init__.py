@@ -15,7 +15,6 @@ from uvicorn.protocols.utils import get_path_with_query_string
 from src import routers
 from src.constants.env import DEVELOPMENT
 from src.models.database import Database
-from src.models.database_seed import seed_db
 from src.utils.logger import log_error, logger, setup_logging
 from src.utils.managers.websocket_manager import WebSocketManager
 
@@ -77,7 +76,6 @@ class ErrorMonitoringMiddleware(BaseHTTPMiddleware):
 async def lifespan(app: FastAPI):
     # Startup
     logger.info("Starting up the application", date=date.today())
-    await seed_db()
     yield
     # Shutdown
     logger.info("Shutting down the application")

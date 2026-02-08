@@ -349,6 +349,26 @@ class AutomationController:
         return await AutomationBlockExecutionCRUD.get_by_execution_id(current_user, execution_id, db)
 
     @staticmethod
+    @router.post("/templates/seed", status_code=status.HTTP_202_ACCEPTED)
+    async def seed_templates(
+        current_user: Annotated[
+            User,
+            Security(
+                AuthCRUD.get_current_user_with_access(),
+            ),
+        ],
+    ):
+        """
+        Queue a background task that creates pre-built automation templates
+        for the current user. Safe to call multiple times — existing templates
+        are skipped.
+        """
+        from src.tasks.categories.templates.seed_templates import seed_templates_task
+
+        await seed_templates_task.kiq(user_id=current_user.id)
+        return {"message": "Template seeding queued", "status": "queued"}
+
+    @staticmethod
     @router.post("/{automation_id}/webhook", status_code=status.HTTP_202_ACCEPTED)
     async def webhook_trigger(
         automation_id: str,

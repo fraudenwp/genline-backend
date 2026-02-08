@@ -46,6 +46,7 @@ class WorkerStartupMiddleware(TaskiqMiddleware):
             # These imports register the tasks with the broker - they don't need to be used directly
             from src.tasks.categories.automation.execute_automation import execute_automation_task  # noqa: F401
             from src.tasks.categories.automation.execute_automation_block import execute_automation_block_task  # noqa: F401
+            from src.tasks.categories.templates.seed_templates import seed_templates_task  # noqa: F401
             logger.info("Automation tasks registered successfully")
 
             # Execute the startup tasks
