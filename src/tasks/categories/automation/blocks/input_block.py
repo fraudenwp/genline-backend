@@ -30,24 +30,20 @@ async def execute_input_block(
     try:
         logger.info(f"Executing input block {block.id}")
 
-        # Extract config from block
-        config = block.config or {}
-        structured_input = config.get("structuredInput", {})
+        # Use runtime input if provided, otherwise fall back to block config
+        if input_data and input_data.get("runtime_input"):
+            prompt = input_data["runtime_input"].get("prompt", "")
+        else:
+            config = block.config or {}
+            structured_input = config.get("structuredInput", {})
+            prompt = structured_input.get("prompt", "")
 
-        # Get input values from config
-        text_input = structured_input.get("textInput", "")
-        number_input = structured_input.get("numberInput")
-        json_input = structured_input.get("jsonInput")
-
-        logger.info(f"Input block providing data: text={text_input[:50] if text_input else 'empty'}...")
+        logger.info(f"Input block providing prompt: {prompt[:50] if prompt else 'empty'}...")
 
         return {
-            "output_type": "data",
+            "output_type": "text",
             "data": {
-                "text": text_input,
-                "number": number_input,
-                "json": json_input,
-                "raw": structured_input,
+                "text": prompt,
             }
         }
 

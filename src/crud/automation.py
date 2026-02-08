@@ -14,6 +14,8 @@ from src.models.sqlmodels.automation import (
     AutomationBlockConnection,
     AutomationBlockConnectionCreate,
     AutomationBlockConnectionUpdate,
+    AutomationExecution,
+    AutomationBlockExecution,
 )
 from src.models.sqlmodels.user import User
 from src.utils.logger import logger
@@ -333,6 +335,16 @@ class AutomationBlockConnectionCRUD:
                     detail="One or both blocks not found"
                 )
 
+            # Check if connection already exists (prevent duplicates)
+            existing_query = select(AutomationBlockConnection).where(
+                AutomationBlockConnection.from_block_id == connection_data.from_block_id,
+                AutomationBlockConnection.to_block_id == connection_data.to_block_id,
+            )
+            existing_result = await db.execute(existing_query)
+            existing = existing_result.scalar_one_or_none()
+            if existing:
+                return existing
+
             new_connection = AutomationBlockConnection(**connection_data.model_dump())
             db.add(new_connection)
             await db.commit()
@@ -494,6 +506,113 @@ class AutomationBlockConnectionCRUD:
             raise
         except Exception as e:
             logger.error(f"Error getting multiple automation block connections: {e}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)
+            )
+
+
+class AutomationExecutionCRUD:
+    @staticmethod
+    async def get_by_automation_id(
+        current_user: User,
+        automation_id: str,
+        skip: int = 0,
+        limit: int = 50,
+        db: AsyncSession = None,
+    ):
+        try:
+            # Verify automation belongs to user
+            automation_query = select(Automation).where(
+                Automation.id == automation_id,
+                Automation.user_id == current_user.id
+            )
+            automation_result = await db.execute(automation_query)
+            automation = automation_result.scalar_one_or_none()
+
+            if not automation:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Automation not found"
+                )
+
+            query = (
+                select(AutomationExecution)
+                .where(AutomationExecution.automation_id == automation_id)
+                .order_by(AutomationExecution.started_at.desc())
+                .offset(skip)
+                .limit(limit)
+            )
+            result = await db.execute(query)
+            return result.scalars().all()
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error getting automation executions: {e}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)
+            )
+
+
+class GalleryCRUD:
+    @staticmethod
+    async def get_images(
+        current_user: User,
+        skip: int = 0,
+        limit: int = 20,
+        db: AsyncSession = None,
+    ):
+        try:
+            query = (
+                select(AutomationBlockExecution)
+                .join(AutomationExecution, AutomationBlockExecution.execution_id == AutomationExecution.id)
+                .where(AutomationExecution.user_id == current_user.id)
+                .where(AutomationBlockExecution.output_data["output_type"].as_string() == "image_url")
+                .order_by(AutomationBlockExecution.started_at.desc())
+                .offset(skip)
+                .limit(limit)
+            )
+            result = await db.execute(query)
+            return result.scalars().all()
+        except Exception as e:
+            logger.error(f"Error getting gallery images: {e}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)
+            )
+
+
+class AutomationBlockExecutionCRUD:
+    @staticmethod
+    async def get_by_execution_id(
+        current_user: User,
+        execution_id: str,
+        db: AsyncSession = None,
+    ):
+        try:
+            # Verify execution belongs to user
+            execution_query = select(AutomationExecution).where(
+                AutomationExecution.id == execution_id,
+                AutomationExecution.user_id == current_user.id
+            )
+            execution_result = await db.execute(execution_query)
+            execution = execution_result.scalar_one_or_none()
+
+            if not execution:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Execution not found"
+                )
+
+            query = (
+                select(AutomationBlockExecution)
+                .where(AutomationBlockExecution.execution_id == execution_id)
+                .order_by(AutomationBlockExecution.started_at.asc())
+            )
+            result = await db.execute(query)
+            return result.scalars().all()
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error getting block executions: {e}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)
             )

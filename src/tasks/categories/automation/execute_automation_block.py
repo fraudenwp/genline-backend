@@ -11,9 +11,13 @@ from src.models.sqlmodels.automation import (
     AutomationBlockConnection,
     AutomationBlockExecution,
     AutomationBlockExecutionCreate,
+    AutomationExecution,
 )
+from src.tasks.categories.automation.blocks.background_remove_block import execute_background_remove_block
 from src.tasks.categories.automation.blocks.image_generator_block import execute_image_generator_block
 from src.tasks.categories.automation.blocks.input_block import execute_input_block
+from src.tasks.categories.automation.blocks.prompt_enhancer_block import execute_prompt_enhancer_block
+from src.tasks.categories.automation.blocks.style_block import execute_style_block
 from src.utils.logger import logger
 
 
@@ -35,10 +39,16 @@ async def execute_block_by_type(
         ValueError: If block type is unknown
         Exception: If block execution fails
     """
-    if block.type == "image-generator":
+    if block.type == "background-remove":
+        return await execute_background_remove_block(block, input_data)
+    elif block.type == "image-generator":
         return await execute_image_generator_block(block, input_data)
     elif block.type == "input":
         return await execute_input_block(block, input_data)
+    elif block.type == "prompt-enhancer":
+        return await execute_prompt_enhancer_block(block, input_data)
+    elif block.type == "style":
+        return await execute_style_block(block, input_data)
     else:
         raise ValueError(f"Unknown block type: {block.type}")
 
@@ -111,12 +121,7 @@ async def execute_automation_block_task(
                 logger.info(f"Triggering {len(connections)} connected blocks")
 
                 # Prepare output data for next blocks
-                next_input_data = None
-                if output and output.get("output_type") == "image_url":
-                    next_input_data = {
-                        "image_url": output["data"]["url"],
-                        "previous_block_output": output
-                    }
+                next_input_data = output  # Pass the entire output to the next block
 
                 # Trigger each connected block
                 for connection in connections:
@@ -126,6 +131,46 @@ async def execute_automation_block_task(
                         block_id=connection.to_block_id,
                         input_data=next_input_data,
                     )
+            else:
+                # This is a terminal block (no outgoing connections)
+                # Check if all blocks in this execution are completed
+                logger.info(f"Terminal block reached, checking if automation execution is complete")
+
+                # Get all block executions for this automation execution
+                all_blocks_query = select(AutomationBlockExecution).where(
+                    AutomationBlockExecution.execution_id == execution_id
+                )
+                all_blocks_result = await session.execute(all_blocks_query)
+                all_block_executions = all_blocks_result.scalars().all()
+
+                # Check if all blocks are completed or failed
+                all_done = all(
+                    be.status in ["completed", "failed"]
+                    for be in all_block_executions
+                )
+
+                if all_done:
+                    # Update automation execution status
+                    execution_query = select(AutomationExecution).where(
+                        AutomationExecution.id == execution_id
+                    )
+                    execution_result = await session.execute(execution_query)
+                    automation_execution = execution_result.scalar_one_or_none()
+
+                    if automation_execution:
+                        # Check if any block failed
+                        any_failed = any(
+                            be.status == "failed"
+                            for be in all_block_executions
+                        )
+
+                        automation_execution.status = "failed" if any_failed else "completed"
+                        automation_execution.completed_at = datetime.now()
+                        await session.commit()
+
+                        logger.info(
+                            f"Automation execution {execution_id} marked as {automation_execution.status}"
+                        )
 
             return {
                 "block_execution_id": block_execution_id,

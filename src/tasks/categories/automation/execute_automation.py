@@ -22,6 +22,7 @@ async def execute_automation_task(
     automation_id: str,
     user_id: str,
     starting_block_id: Optional[str] = None,
+    runtime_input: Optional[dict] = None,
 ):
     """
     Execute an automation workflow.
@@ -108,7 +109,7 @@ async def execute_automation_task(
                 await execute_automation_block_task.kiq(
                     execution_id=execution_id,
                     block_id=block_id,
-                    input_data=None,
+                    input_data={"runtime_input": runtime_input} if runtime_input else None,
                 )
 
             return {

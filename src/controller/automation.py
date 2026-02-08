@@ -1,4 +1,5 @@
-from typing import Annotated, List
+from typing import Annotated, Dict, Any, List, Optional
+from pydantic import BaseModel
 
 from fastapi import APIRouter, Depends, HTTPException, Security, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,6 +9,9 @@ from src.crud.automation import (
     AutomationCRUD,
     AutomationBlockCRUD,
     AutomationBlockConnectionCRUD,
+    AutomationExecutionCRUD,
+    AutomationBlockExecutionCRUD,
+    GalleryCRUD,
 )
 from src.models.sqlmodels.automation import (
     Automation,
@@ -19,9 +23,16 @@ from src.models.sqlmodels.automation import (
     AutomationBlockConnection,
     AutomationBlockConnectionCreate,
     AutomationBlockConnectionUpdate,
+    AutomationExecution,
+    AutomationBlockExecution,
 )
 from src.models.sqlmodels.user import User
 from src.models.dependency import get_session
+
+
+class ExecuteAutomationBody(BaseModel):
+    starting_block_id: Optional[str] = None
+    runtime_input: Optional[Dict[str, Any]] = None
 
 
 class AutomationController:
@@ -70,6 +81,21 @@ class AutomationController:
         db: AsyncSession = Depends(get_session),
     ):
         return await AutomationCRUD.delete(current_user, automation_id, db)
+
+    @staticmethod
+    @router.get("/gallery/", response_model=List[AutomationBlockExecution], status_code=status.HTTP_200_OK)
+    async def get_gallery(
+        current_user: Annotated[
+            User,
+            Security(
+                AuthCRUD.get_current_user_with_access(),
+            ),
+        ],
+        skip: int = 0,
+        limit: int = 20,
+        db: AsyncSession = Depends(get_session),
+    ):
+        return await GalleryCRUD.get_images(current_user, skip, limit, db)
 
     @staticmethod
     @router.get("/{automation_id}", response_model=Automation, status_code=status.HTTP_200_OK)
@@ -259,7 +285,7 @@ class AutomationController:
             ),
         ],
         automation_id: str,
-        starting_block_id: str = None,
+        body: Optional[ExecuteAutomationBody] = None,
         db: AsyncSession = Depends(get_session),
     ):
         """
@@ -277,7 +303,8 @@ class AutomationController:
         await execute_automation_task.kiq(
             automation_id=automation_id,
             user_id=current_user.id,
-            starting_block_id=starting_block_id,
+            starting_block_id=body.starting_block_id if body else None,
+            runtime_input=body.runtime_input if body else None,
         )
 
         return {
@@ -285,3 +312,33 @@ class AutomationController:
             "automation_id": automation_id,
             "status": "queued"
         }
+
+    @staticmethod
+    @router.get("/{automation_id}/executions/", response_model=List[AutomationExecution], status_code=status.HTTP_200_OK)
+    async def get_automation_executions(
+        current_user: Annotated[
+            User,
+            Security(
+                AuthCRUD.get_current_user_with_access(),
+            ),
+        ],
+        automation_id: str,
+        skip: int = 0,
+        limit: int = 50,
+        db: AsyncSession = Depends(get_session),
+    ):
+        return await AutomationExecutionCRUD.get_by_automation_id(current_user, automation_id, skip, limit, db)
+
+    @staticmethod
+    @router.get("/executions/{execution_id}/block-executions/", response_model=List[AutomationBlockExecution], status_code=status.HTTP_200_OK)
+    async def get_block_executions(
+        current_user: Annotated[
+            User,
+            Security(
+                AuthCRUD.get_current_user_with_access(),
+            ),
+        ],
+        execution_id: str,
+        db: AsyncSession = Depends(get_session),
+    ):
+        return await AutomationBlockExecutionCRUD.get_by_execution_id(current_user, execution_id, db)

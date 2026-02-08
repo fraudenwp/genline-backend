@@ -25,8 +25,8 @@ def ensure_cron_tasks_registered():
         # Import all scheduled tasks
         from src.tasks.categories.test.cron_test import cron_test_task
 
-        # Note: Automation tasks are imported dynamically to avoid circular imports
-        # They are registered when first called from the controller
+        # Note: Automation tasks are imported in WorkerStartupMiddleware to avoid circular imports
+        # since they depend on the broker being fully initialized
 
         logger.info("All scheduled task modules imported successfully")
     except Exception as e:
@@ -41,6 +41,13 @@ class WorkerStartupMiddleware(TaskiqMiddleware):
         logger.info("Worker startup middleware initializing")
 
         try:
+            # Import automation tasks here to avoid circular imports
+            # (they need the broker to be fully initialized first)
+            # These imports register the tasks with the broker - they don't need to be used directly
+            from src.tasks.categories.automation.execute_automation import execute_automation_task  # noqa: F401
+            from src.tasks.categories.automation.execute_automation_block import execute_automation_block_task  # noqa: F401
+            logger.info("Automation tasks registered successfully")
+
             # Execute the startup tasks
             from src.tasks.categories.test.test import (
                 test_task,

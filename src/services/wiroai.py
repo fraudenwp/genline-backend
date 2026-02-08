@@ -40,7 +40,7 @@ class WiroAIService:
         ).hexdigest()
         return signature
 
-    def _get_auth_headers(self) -> Dict[str, str]:
+    def _get_auth_headers(self, content_type: Optional[str] = "application/json") -> Dict[str, str]:
         """
         Generate authentication headers for WiroAI API.
 
@@ -50,12 +50,14 @@ class WiroAIService:
         nonce = str(int(time.time()))
         signature = self._generate_signature(nonce)
 
-        return {
+        headers = {
             "x-api-key": self.api_key,
             "x-nonce": nonce,
             "x-signature": signature,
-            "Content-Type": "application/json",
         }
+        if content_type:
+            headers["Content-Type"] = content_type
+        return headers
 
     def _calculate_aspect_ratio(self, width: int, height: int) -> str:
         """
@@ -131,18 +133,33 @@ class WiroAIService:
     async def _submit_task(
         self,
         prompt: str,
+        model: str = "google",
         aspect_ratio: str = "1:1",
         resolution: str = "1K",
         input_images: Optional[List[str]] = None,
+        steps: int = 25,
+        scale: float = 3.5,
+        samples: int = 1,
+        seed: int = 0,
+        width: int = 1024,
+        height: int = 1024,
+        negative_prompt: str = "",
     ) -> Dict[str, Any]:
         """
         Submit a task to WiroAI API.
 
         Args:
             prompt: Text description for generation
-            aspect_ratio: Aspect ratio (1:1, 2:3, 3:2, 4:3, 16:9, 21:9)
-            resolution: Resolution tier (1K, 2K, 4K)
+            model: Model to use (google, qwen, qwen-image)
+            aspect_ratio: Aspect ratio (1:1, 2:3, 3:2, 4:3, 16:9, 21:9) - for Google model
+            resolution: Resolution tier (1K, 2K, 4K) - for Google model
             input_images: Optional list of reference image URLs/paths
+            steps: Inference steps - for Qwen models
+            scale: Guidance scale - for Qwen models
+            samples: Number of images - for Qwen models
+            seed: Random seed - for Qwen models
+            width: Image width - for Qwen models
+            height: Image height - for Qwen models
 
         Returns:
             API response with taskid and socketaccesstoken
@@ -151,25 +168,58 @@ class WiroAIService:
             HTTPException: If task submission fails
         """
         try:
-            headers = self._get_auth_headers()
+            # Build payload based on model
+            if model in ["qwen", "qwen-image"]:
+                # Qwen models require multipart/form-data
+                headers = self._get_auth_headers(content_type=None)
+                payload = {
+                    "prompt": prompt,
+                    "negativePrompt": negative_prompt,
+                    "steps": str(steps),
+                    "scale": str(scale),
+                    "samples": str(samples),
+                    "seed": str(seed),
+                    "width": str(width),
+                    "height": str(height),
+                }
+                endpoint = f"{self.base_url}/Run/qwen/qwen-image"
+            elif model in ["google", "nano-banana-pro"]:
+                # Google model uses JSON
+                headers = self._get_auth_headers()
+                payload = {
+                    "prompt": prompt,
+                    "aspectRatio": aspect_ratio,
+                    "resolution": resolution,
+                    "safetySetting": "OFF",
+                }
+                if input_images:
+                    payload["inputImage"] = input_images
+                endpoint = f"{self.base_url}/Run/google/nano-banana-pro"
+            else:
+                # Default to Google model
+                headers = self._get_auth_headers()
+                payload = {
+                    "prompt": prompt,
+                    "aspectRatio": aspect_ratio,
+                    "resolution": resolution,
+                    "safetySetting": "OFF",
+                }
+                endpoint = f"{self.base_url}/Run/google/nano-banana-pro"
 
-            payload = {
-                "prompt": prompt,
-                "aspectRatio": aspect_ratio,
-                "resolution": resolution,
-                "safetySetting": "OFF",
-            }
+            logger.info(f"Submitting WiroAI task with {model}: {prompt[:50]}...")
 
-            if input_images:
-                payload["inputImage"] = input_images
-
-            logger.info(f"Submitting WiroAI task: {prompt[:50]}... (ratio={aspect_ratio}, res={resolution})")
-
-            response = await self.client.post(
-                f"{self.base_url}/Run/google/nano-banana-pro",
-                headers=headers,
-                json=payload,
-            )
+            if model in ["qwen", "qwen-image"]:
+                response = await self.client.post(
+                    endpoint,
+                    headers=headers,
+                    data=payload,
+                )
+            else:
+                response = await self.client.post(
+                    endpoint,
+                    headers=headers,
+                    json=payload,
+                )
             response.raise_for_status()
 
             result = response.json()
@@ -274,25 +324,180 @@ class WiroAIService:
             detail=f"Task polling timeout after {max_attempts} attempts",
         )
 
+    async def remove_background(self, image_url: str) -> Dict[str, Any]:
+        """
+        Remove background from an image using WiroAI.
+
+        Args:
+            image_url: URL of the image to process
+
+        Returns:
+            Task result with outputs containing the processed image URL
+
+        Raises:
+            HTTPException: If background removal fails
+        """
+        try:
+            headers = self._get_auth_headers(content_type=None)
+            payload = {"inputImageUrl": image_url}
+
+            logger.info(f"Submitting remove-background task for: {image_url[:80]}...")
+
+            response = await self.client.post(
+                f"{self.base_url}/Run/wiro/remove-background",
+                headers=headers,
+                data=payload,
+            )
+            response.raise_for_status()
+
+            result = response.json()
+
+            if not result.get("result"):
+                error_msg = (
+                    result.get("errors", ["Unknown error"])[0]
+                    if result.get("errors")
+                    else "Task submission failed"
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail=f"WiroAI remove-background failed: {error_msg}",
+                )
+
+            task_id = result.get("taskid")
+            if not task_id:
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="No task ID returned from WiroAI",
+                )
+
+            return await self._poll_task_status(task_id)
+
+        except httpx.HTTPStatusError as e:
+            logger.error(f"WiroAI API error: {e.response.status_code} - {e.response.text}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"WiroAI API error: {e.response.status_code}",
+            )
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error removing background: {e}", exc_info=True)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Error removing background with WiroAI",
+            )
+
+    async def enhance_prompt(self, text: str) -> str:
+        """
+        Enhance a prompt for image generation using GPT-5 Nano.
+        """
+        try:
+            headers = self._get_auth_headers(content_type=None)
+            payload = {
+                "prompt": text,
+                "systemInstructions": (
+                    "You are a professional prompt engineer specializing in AI image generation. "
+                    "Enhance the given prompt to be more detailed, descriptive, and effective for generating high-quality images. "
+                    "Keep the core subject but add vivid details about composition, style, lighting, and atmosphere. "
+                    "Return only the enhanced prompt, no explanations or extra text."
+                ),
+            }
+
+            logger.info(f"Submitting enhance-prompt task: {text[:80]}...")
+
+            response = await self.client.post(
+                f"{self.base_url}/Run/openai/gpt-5-nano",
+                headers=headers,
+                data=payload,
+            )
+            response.raise_for_status()
+
+            result = response.json()
+
+            if not result.get("result"):
+                error_msg = (
+                    result.get("errors", ["Unknown error"])[0]
+                    if result.get("errors")
+                    else "Task submission failed"
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail=f"WiroAI gpt-5-nano failed: {error_msg}",
+                )
+
+            task_id = result.get("taskid")
+            if not task_id:
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="No task ID returned from WiroAI",
+                )
+
+            task = await self._poll_task_status(task_id)
+
+            outputs = task.get("outputs", [])
+            if not outputs:
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="No output returned by GPT-5 Nano",
+                )
+
+            output = outputs[0]
+            if output.get("text"):
+                return output["text"].strip()
+
+            # Fallback: fetch text from CDN URL
+            url = output.get("url")
+            if url:
+                async with httpx.AsyncClient() as client:
+                    resp = await client.get(url)
+                    resp.raise_for_status()
+                    return resp.text.strip()
+
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Could not extract text from GPT-5 Nano output",
+            )
+
+        except httpx.HTTPStatusError as e:
+            logger.error(f"WiroAI API error: {e.response.status_code} - {e.response.text}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"WiroAI API error: {e.response.status_code}",
+            )
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error enhancing prompt: {e}", exc_info=True)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Error enhancing prompt with WiroAI",
+            )
+
     async def generate_image(
         self,
         prompt: str,
-        _negative_prompt: Optional[str] = None,
-        width: int = 512,
-        height: int = 512,
-        _steps: int = 20,
-        _seed: int = -1,
+        model: str = "google",
+        width: int = 1024,
+        height: int = 1024,
+        steps: int = 28,
+        scale: float = 4.0,
+        samples: int = 1,
+        seed: int = 0,
+        aspect_ratio: Optional[str] = None,
+        negative_prompt: str = "",
     ) -> Dict[str, Any]:
         """
         Generate an image using WiroAI API.
 
         Args:
             prompt: The text prompt describing the desired image
-            _negative_prompt: Not supported by WiroAI (kept for API compatibility)
+            model: Model to use (google, qwen, qwen-image)
             width: Image width in pixels
             height: Image height in pixels
-            _steps: Not supported by WiroAI (kept for API compatibility)
-            _seed: Not supported by WiroAI (kept for API compatibility)
+            steps: Inference steps (for Qwen models)
+            scale: Guidance scale (for Qwen models)
+            samples: Number of images to generate (for Qwen models)
+            seed: Random seed (for Qwen models, 0 = random)
 
         Returns:
             Dictionary containing:
@@ -305,15 +510,24 @@ class WiroAIService:
             HTTPException: If image generation fails
         """
         try:
-            # Calculate aspect ratio and resolution from dimensions
-            aspect_ratio = self._calculate_aspect_ratio(width, height)
+            # Use provided aspect_ratio or calculate from dimensions
+            if not aspect_ratio:
+                aspect_ratio = self._calculate_aspect_ratio(width, height)
             resolution = self._determine_resolution(width, height)
 
             # Submit task
             submit_response = await self._submit_task(
                 prompt=prompt,
+                model=model,
                 aspect_ratio=aspect_ratio,
                 resolution=resolution,
+                steps=steps,
+                scale=scale,
+                samples=samples,
+                seed=seed,
+                width=width,
+                height=height,
+                negative_prompt=negative_prompt,
             )
 
             task_id = submit_response.get("taskid")

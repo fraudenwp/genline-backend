@@ -48,32 +48,36 @@ async def execute_image_generator_block(
         config = block.config or {}
         structured_input = config.get("structuredInput", {})
 
-        # Get prompt from config or input_data
-        prompt = structured_input.get("prompt", "")
-        if input_data and "prompt" in input_data:
-            prompt = input_data["prompt"]
+        # Get prompt and parameters from input_data (required - should come from style block)
+        if not input_data or "data" not in input_data:
+            raise ValueError("Image generator requires input from previous style block")
+
+        input_block_data = input_data.get("data", {})
+        prompt = input_block_data.get("text", "")
+
+        # Get dimensions and aspect_ratio from style block output
+        width = input_block_data.get("width", 1024)
+        height = input_block_data.get("height", 1024)
+        aspect_ratio = input_block_data.get("aspect_ratio", None)
+        negative_prompt = input_block_data.get("negative_prompt", "")
 
         if not prompt:
-            raise ValueError("No prompt provided for image generation")
+            raise ValueError("No prompt provided from style block")
 
-        # Get image generation parameters
-        width = structured_input.get("width", 512)
-        height = structured_input.get("height", 512)
-        steps = structured_input.get("steps", 20)
-        seed = structured_input.get("seed", -1)
-        negative_prompt = structured_input.get("negativePrompt")
+        # Only model is user-configurable; all other params use optimized defaults
+        model = structured_input.get("model", "qwen")
 
-        logger.info(f"Generating image with prompt: {prompt[:50]}...")
+        logger.info(f"Generating image with {model} model: {prompt[:50]}...")
 
         # Generate image using WiroAI
         async with WiroAIService() as wiro:
             result = await wiro.generate_image(
                 prompt=prompt,
-                _negative_prompt=negative_prompt,
+                model=model,
                 width=width,
                 height=height,
-                _steps=steps,
-                _seed=seed,
+                aspect_ratio=aspect_ratio,
+                negative_prompt=negative_prompt,
             )
 
         # Extract image URL from result
