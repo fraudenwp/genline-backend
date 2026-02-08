@@ -1,0 +1,200 @@
+x-common-env: &common-env
+  DATABASE_URL: postgresql+asyncpg://postgres:postgres@db:5432/foo
+  VALKEY_WORKER_URL: valkey://valkey-worker:6379
+  
+x-worker-env: &worker-env
+  <<: *common-env
+
+x-common-volumes: &common-volumes
+  - .:/usr/src/app
+  - ~/.aws/:/root/.aws:ro
+
+x-worker-command: &worker-command |
+  sh -c "
+    pip install debugpy -t /tmp --upgrade &&
+    export PYTHONPATH=/tmp:$$PYTHONPATH &&
+    python -m taskiq scheduler src.tasks.taskiq_setup:scheduler --fs-discover --log-level=DEBUG &
+    SCHEDULER_PID=$$!
+    sleep 2
+    if ! kill -0 $$SCHEDULER_PID 2>/dev/null; then
+      exit 1
+    fi
+    python -m debugpy --listen 0.0.0.0:6900 --wait-for-client -m taskiq worker --workers 1 src.tasks.taskiq_setup:broker -fsd --reload --log-level=DEBUG &
+    WORKER_PID=$$!
+    while true; do
+      sleep 30
+      if ! kill -0 $$SCHEDULER_PID 2>/dev/null; then
+        python -m taskiq scheduler src.tasks.taskiq_setup:scheduler --fs-discover --log-level=DEBUG &
+        SCHEDULER_PID=$$!
+        sleep 2
+        if ! kill -0 $$SCHEDULER_PID 2>/dev/null; then
+          exit 1
+        fi
+      fi
+    done &
+    wait $$WORKER_PID $$SCHEDULER_PID
+  "
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command:
+      [
+        "sh",
+        "-c",
+        "pip install debugpy && python3 -m debugpy --wait-for-client --listen 0.0.0.0:5678 -m uvicorn src:app --reload --workers 1 --host 0.0.0.0 --port 8000",
+      ]
+    volumes: *common-volumes
+    ports:
+      - 8004:8000
+      - 5678:5678
+    environment:
+      <<: *common-env
+      COMMAND: web
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+        reservations:
+          cpus: "0.5"
+    depends_on:
+      - db
+      - valkey-worker
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command: *worker-command
+    volumes: *common-volumes
+    ports:
+      - 6900:6900
+    environment:
+      <<: *worker-env
+      COMMAND: worker
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1024M
+        reservations:
+          cpus: "0.5"
+    depends_on:
+      - db
+      - valkey-worker
+
+  valkey-worker:
+    image: valkey/valkey:8.1.4
+    expose:
+      - 6379
+    ports:
+      - 6379:6379
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  db:
+    image: postgres:17.6-bookworm
+    expose:
+      - 5432
+    ports:
+      - 5432:5432
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=foo
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+
+  milvus-etcd:
+    container_name: milvus-etcd
+    image: quay.io/coreos/etcd:v3.5.18
+    environment:
+      - ETCD_AUTO_COMPACTION_MODE=revision
+      - ETCD_AUTO_COMPACTION_RETENTION=1000
+      - ETCD_QUOTA_BACKEND_BYTES=4294967296
+      - ETCD_SNAPSHOT_COUNT=50000
+    volumes:
+      - milvus_etcd_data:/etcd
+    command: etcd -advertise-client-urls=http://milvus-etcd:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  milvus-minio:
+    container_name: milvus-minio
+    image: minio/minio:RELEASE.2024-12-18T13-15-44Z
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9001:9001"
+      - "9000:9000"
+    volumes:
+      - milvus_minio_data:/minio_data
+    command: minio server /minio_data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  milvus-standalone:
+    container_name: milvus-standalone
+    image: milvusdb/milvus:v2.6.4
+    command: ["milvus", "run", "standalone"]
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      ETCD_ENDPOINTS: milvus-etcd:2379
+      MINIO_ADDRESS: milvus-minio:9000
+      MQ_TYPE: woodpecker
+    volumes:
+      - milvus_data:/var/lib/milvus
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 30s
+      start_period: 90s
+      timeout: 20s
+      retries: 3
+    ports:
+      - "19530:19530"
+      - "9091:9091"
+    depends_on:
+      - milvus-etcd
+      - milvus-minio
+    deploy:
+      resources:
+        limits:
+          memory: 1024M
+        reservations:
+          memory: 512M
+volumes:
+  postgres_data:
+    name: genline_postgres_data
+  milvus_data:
+    name: genline_milvus_data
+  milvus_etcd_data:
+    name: genline_milvus_etcd_data
+  milvus_minio_data:
+    name: genline_milvus_minio_data
