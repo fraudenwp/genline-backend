@@ -11,6 +11,7 @@ class AutomationBase(SQLModel):
 
 class Automation(AutomationBase, table=True):
     id: str = Field(default_factory=lambda: str(uuid4()), primary_key=True)
+    webhook_secret: str = Field(default_factory=lambda: str(uuid4()))
     created_at: datetime = Field(default_factory=datetime.now)
     user_id: str = Field(foreign_key="user.id")
 

@@ -1,7 +1,7 @@
 from typing import List
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.sqlmodels.automation import (
@@ -566,7 +566,10 @@ class GalleryCRUD:
                 select(AutomationBlockExecution)
                 .join(AutomationExecution, AutomationBlockExecution.execution_id == AutomationExecution.id)
                 .where(AutomationExecution.user_id == current_user.id)
-                .where(AutomationBlockExecution.output_data["output_type"].as_string() == "image_url")
+                .where(or_(
+                    AutomationBlockExecution.output_data["output_type"].as_string() == "image_url",
+                    AutomationBlockExecution.output_data["output_type"].as_string() == "video_url",
+                ))
                 .order_by(AutomationBlockExecution.started_at.desc())
                 .offset(skip)
                 .limit(limit)

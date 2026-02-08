@@ -1,7 +1,7 @@
 from typing import Annotated, Dict, Any, List, Optional
 from pydantic import BaseModel
 
-from fastapi import APIRouter, Depends, HTTPException, Security, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Security, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.crud.auth import AuthCRUD
@@ -33,6 +33,11 @@ from src.models.dependency import get_session
 class ExecuteAutomationBody(BaseModel):
     starting_block_id: Optional[str] = None
     runtime_input: Optional[Dict[str, Any]] = None
+
+
+class WebhookTriggerBody(BaseModel):
+    prompt: str
+    variables: Optional[Dict[str, Any]] = None
 
 
 class AutomationController:
@@ -342,3 +347,45 @@ class AutomationController:
         db: AsyncSession = Depends(get_session),
     ):
         return await AutomationBlockExecutionCRUD.get_by_execution_id(current_user, execution_id, db)
+
+    @staticmethod
+    @router.post("/{automation_id}/webhook", status_code=status.HTTP_202_ACCEPTED)
+    async def webhook_trigger(
+        automation_id: str,
+        body: WebhookTriggerBody,
+        authorization: Optional[str] = Header(default=None),
+        db: AsyncSession = Depends(get_session),
+    ):
+        """
+        Trigger an automation via webhook.
+        Requires: Authorization: Bearer <webhook_secret>
+
+        Request body: { "prompt": "..." }
+        """
+        from sqlalchemy import select as sa_select
+        from src.tasks.categories.automation.execute_automation import execute_automation_task
+
+        if not authorization or not authorization.startswith("Bearer "):
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing webhook secret")
+
+        provided_secret = authorization.removeprefix("Bearer ").strip()
+
+        result = await db.execute(sa_select(Automation).where(Automation.id == automation_id))
+        automation = result.scalar_one_or_none()
+        if not automation:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Automation not found")
+
+        if automation.webhook_secret != provided_secret:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid webhook secret")
+
+        await execute_automation_task.kiq(
+            automation_id=automation_id,
+            user_id=automation.user_id,
+            runtime_input={"prompt": body.prompt},
+        )
+
+        return {
+            "message": "Automation triggered via webhook",
+            "automation_id": automation_id,
+            "status": "queued",
+        }

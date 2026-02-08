@@ -397,8 +397,10 @@ class WiroAIService:
                 "prompt": text,
                 "systemInstructions": (
                     "You are a professional prompt engineer specializing in AI image generation. "
-                    "Enhance the given prompt to be more detailed, descriptive, and effective for generating high-quality images. "
-                    "Keep the core subject but add vivid details about composition, style, lighting, and atmosphere. "
+                    "The user's prompt may contain style parameters such as photorealistic, cinematic, lighting type, camera angle, color palette, mood, art style, or other visual specifications. "
+                    "These style parameters are MANDATORY constraints — you MUST preserve them exactly as written, word for word, without modifying, replacing, or omitting any of them. "
+                    "Your only job is to enrich the subject and scene description (what is depicted) with more vivid and specific details. "
+                    "Do NOT add new style parameters or override existing ones. "
                     "Return only the enhanced prompt, no explanations or extra text."
                 ),
             }
@@ -434,6 +436,14 @@ class WiroAIService:
 
             task = await self._poll_task_status(task_id)
 
+            import json as _json
+            logger.error(f"GPT-5 Nano full task dump: {_json.dumps(task, default=str)[:2000]}")
+
+            # Try direct text fields on the task object
+            for field in ("content", "text", "message", "response", "answer"):
+                if task.get(field):
+                    return str(task[field]).strip()
+
             outputs = task.get("outputs", [])
             if not outputs:
                 raise HTTPException(
@@ -442,11 +452,15 @@ class WiroAIService:
                 )
 
             output = outputs[0]
-            if output.get("text"):
-                return output["text"].strip()
+
+            # Try text fields on output
+            for field in ("text", "content", "message", "response", "answer"):
+                val = output.get(field) if isinstance(output, dict) else None
+                if val and not str(val).endswith((".png", ".jpg", ".jpeg", ".webp")):
+                    return str(val).strip()
 
             # Fallback: fetch text from CDN URL
-            url = output.get("url")
+            url = output.get("url") if isinstance(output, dict) else None
             if url:
                 async with httpx.AsyncClient() as client:
                     resp = await client.get(url)
@@ -455,7 +469,7 @@ class WiroAIService:
 
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Could not extract text from GPT-5 Nano output",
+                detail=f"GPT-5 Nano parse failed. Task dump in logs.",
             )
 
         except httpx.HTTPStatusError as e:
@@ -472,6 +486,130 @@ class WiroAIService:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Error enhancing prompt with WiroAI",
             )
+
+    async def generate_video_kling(
+        self,
+        prompt: str,
+        image_url: Optional[str] = None,
+        duration: str = "5",
+        ratio: str = "16:9",
+        sound: str = "off",
+        negative_prompt: str = "",
+    ) -> Dict[str, Any]:
+        """Generate a video using Kling V2.6."""
+        try:
+            headers = self._get_auth_headers(content_type=None)
+            data: Dict[str, Any] = {
+                "prompt": prompt,
+                "duration": duration,
+                "ratio": ratio,
+                "sound": sound,
+            }
+            if negative_prompt:
+                data["negativePrompt"] = negative_prompt
+
+            files = None
+            if image_url:
+                logger.info(f"Downloading image for Kling input: {image_url[:80]}...")
+                img_resp = await self.client.get(image_url)
+                img_resp.raise_for_status()
+                files = {"inputImage": ("input.jpg", img_resp.content, "image/jpeg")}
+
+            logger.info(f"Submitting Kling V2.6 task: {prompt[:60]}...")
+            if files:
+                response = await self.client.post(
+                    f"{self.base_url}/Run/klingai/kling-v2-6",
+                    headers=headers,
+                    data=data,
+                    files=files,
+                )
+            else:
+                response = await self.client.post(
+                    f"{self.base_url}/Run/klingai/kling-v2-6",
+                    headers=headers,
+                    data=data,
+                )
+            response.raise_for_status()
+
+            result = response.json()
+            if not result.get("result"):
+                error_msg = result.get("errors", ["Unknown error"])[0] if result.get("errors") else "Task submission failed"
+                raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Kling task failed: {error_msg}")
+
+            task_id = result.get("taskid")
+            if not task_id:
+                raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="No task ID from Kling")
+
+            return await self._poll_task_status(task_id, max_attempts=120, poll_interval=5.0)
+
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error generating Kling video: {e}", exc_info=True)
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Error generating video with Kling")
+
+    async def generate_video_veo(
+        self,
+        prompt: str,
+        image_url: Optional[str] = None,
+        aspect_ratio: str = "16:9",
+        resolution: str = "720p",
+        duration_seconds: int = 8,
+        generate_audio: bool = False,
+        negative_prompt: str = "",
+    ) -> Dict[str, Any]:
+        """Generate a video using Google Veo 3.1."""
+        try:
+            headers = self._get_auth_headers(content_type=None)
+            data: Dict[str, Any] = {
+                "prompt": prompt,
+                "aspectRatio": aspect_ratio,
+                "resolution": resolution,
+                "durationSeconds": str(duration_seconds),
+                "generateAudio": "true" if generate_audio else "false",
+            }
+            if negative_prompt:
+                data["negativePrompt"] = negative_prompt
+
+            files = None
+            if image_url:
+                logger.info(f"Downloading image for Veo input: {image_url[:80]}...")
+                img_resp = await self.client.get(image_url)
+                img_resp.raise_for_status()
+                files = {"inputImage": ("input.jpg", img_resp.content, "image/jpeg")}
+
+            logger.info(f"Submitting Veo 3.1 task: {prompt[:60]}...")
+            if files:
+                response = await self.client.post(
+                    f"{self.base_url}/Run/google/veo3-1",
+                    headers=headers,
+                    data=data,
+                    files=files,
+                )
+            else:
+                response = await self.client.post(
+                    f"{self.base_url}/Run/google/veo3-1",
+                    headers=headers,
+                    data=data,
+                )
+            response.raise_for_status()
+
+            result = response.json()
+            if not result.get("result"):
+                error_msg = result.get("errors", ["Unknown error"])[0] if result.get("errors") else "Task submission failed"
+                raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Veo task failed: {error_msg}")
+
+            task_id = result.get("taskid")
+            if not task_id:
+                raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="No task ID from Veo")
+
+            return await self._poll_task_status(task_id, max_attempts=120, poll_interval=5.0)
+
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error generating Veo video: {e}", exc_info=True)
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Error generating video with Veo")
 
     async def generate_image(
         self,

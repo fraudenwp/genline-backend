@@ -18,6 +18,7 @@ from src.tasks.categories.automation.blocks.image_generator_block import execute
 from src.tasks.categories.automation.blocks.input_block import execute_input_block
 from src.tasks.categories.automation.blocks.prompt_enhancer_block import execute_prompt_enhancer_block
 from src.tasks.categories.automation.blocks.style_block import execute_style_block
+from src.tasks.categories.automation.blocks.video_generator_block import execute_video_generator_block
 from src.utils.logger import logger
 
 
@@ -49,6 +50,8 @@ async def execute_block_by_type(
         return await execute_prompt_enhancer_block(block, input_data)
     elif block.type == "style":
         return await execute_style_block(block, input_data)
+    elif block.type == "video-generator":
+        return await execute_video_generator_block(block, input_data)
     else:
         raise ValueError(f"Unknown block type: {block.type}")
 
