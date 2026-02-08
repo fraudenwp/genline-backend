@@ -1,6 +1,21 @@
 x-common-env: &common-env
-  DATABASE_URL: postgresql+asyncpg://postgres:postgres@db:5432/foo
-  VALKEY_WORKER_URL: valkey://valkey-worker:6379
+  BASE_URL: ${BASE_URL}
+  DATABASE_URL: ${DATABASE_URL}
+  VALKEY_WORKER_URL: ${VALKEY_WORKER_URL}
+  SECRET_KEY: ${SECRET_KEY}
+  SECRET_KEY_ENCRYPTION: ${SECRET_KEY_ENCRYPTION}
+  MEDIA_URL_PREFIX: ${MEDIA_URL_PREFIX}
+  DEVELOPMENT: ${DEVELOPMENT}
+  JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+  JWT_ALGORITHM: ${JWT_ALGORITHM}
+  JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES}
+  FRONTEND_BASE_URL: ${FRONTEND_BASE_URL}
+  R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID}
+  R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY}
+  R2_ACCOUNT_ID: ${R2_ACCOUNT_ID}
+  R2_BUCKET_NAME: ${R2_BUCKET_NAME}
+  R2_ENDPOINT_URL: ${R2_ENDPOINT_URL}
+  R2_REGION_NAME: ${R2_REGION_NAME}
   
 x-worker-env: &worker-env
   <<: *common-env
@@ -116,85 +131,7 @@ services:
         reservations:
           memory: 256M
 
-  milvus-etcd:
-    container_name: milvus-etcd
-    image: quay.io/coreos/etcd:v3.5.18
-    environment:
-      - ETCD_AUTO_COMPACTION_MODE=revision
-      - ETCD_AUTO_COMPACTION_RETENTION=1000
-      - ETCD_QUOTA_BACKEND_BYTES=4294967296
-      - ETCD_SNAPSHOT_COUNT=50000
-    volumes:
-      - milvus_etcd_data:/etcd
-    command: etcd -advertise-client-urls=http://milvus-etcd:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd
-    healthcheck:
-      test: ["CMD", "etcdctl", "endpoint", "health"]
-      interval: 30s
-      timeout: 20s
-      retries: 3
-    deploy:
-      resources:
-        limits:
-          memory: 256M
-
-  milvus-minio:
-    container_name: milvus-minio
-    image: minio/minio:RELEASE.2024-12-18T13-15-44Z
-    environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
-    ports:
-      - "9001:9001"
-      - "9000:9000"
-    volumes:
-      - milvus_minio_data:/minio_data
-    command: minio server /minio_data --console-address ":9001"
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
-      interval: 30s
-      timeout: 20s
-      retries: 3
-    deploy:
-      resources:
-        limits:
-          memory: 256M
-
-  milvus-standalone:
-    container_name: milvus-standalone
-    image: milvusdb/milvus:v2.6.4
-    command: ["milvus", "run", "standalone"]
-    security_opt:
-      - seccomp:unconfined
-    environment:
-      ETCD_ENDPOINTS: milvus-etcd:2379
-      MINIO_ADDRESS: milvus-minio:9000
-      MQ_TYPE: woodpecker
-    volumes:
-      - milvus_data:/var/lib/milvus
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
-      interval: 30s
-      start_period: 90s
-      timeout: 20s
-      retries: 3
-    ports:
-      - "19530:19530"
-      - "9091:9091"
-    depends_on:
-      - milvus-etcd
-      - milvus-minio
-    deploy:
-      resources:
-        limits:
-          memory: 1024M
-        reservations:
-          memory: 512M
 volumes:
   postgres_data:
     name: genline_postgres_data
-  milvus_data:
-    name: genline_milvus_data
-  milvus_etcd_data:
-    name: genline_milvus_etcd_data
-  milvus_minio_data:
-    name: genline_milvus_minio_data
+

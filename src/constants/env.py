@@ -20,7 +20,7 @@ if "production" in BASE_URL:
 
 
 # Check if VALKEY_WORKER_URL is provided directly (e.g., from Terraform/ECS)
-VALKEY_WORKER_URL = os.getenv("VALKEY_WORKER_URL", "valkey://valkey-worker:6379")
+VALKEY_WORKER_URL = os.getenv("VALKEY_WORKER_URL", "redis://valkey-worker:6379")
 
 # If not provided, construct from individual components
 
@@ -31,14 +31,14 @@ def _get_valkey_url_with_db(base_url: str, db_index: int) -> str:
     """
     Constructs a Valkey URL with a specific database index.
     Strips any existing database path from the base URL to prevent invalid URLs
-    like valkey://host:6379/5/0 (if base URL already had /5).
+    like redis://host:6379/5/0 (if base URL already had /5).
 
     Args:
-        base_url: Base Valkey URL (e.g., valkey://host:6379 or valkey://host:6379/5)
+        base_url: Base Valkey URL (e.g., redis://host:6379 or redis://host:6379/5)
         db_index: Database index to use (0-15)
 
     Returns:
-        Valkey URL with the specified database index (e.g., valkey://host:6379/2)
+        Valkey URL with the specified database index (e.g., redis://host:6379/2)
     """
     from urllib.parse import urlparse, urlunparse
 
@@ -89,7 +89,6 @@ SECRET_KEY_ENCRYPTION = os.environ.get(
     "SECRET_KEY_ENCRYPTION", "B1xNfUQz9c2E9JHgW8Tf7kLzVZqcVGRlfKsff5HQZlI="
 )
 
-S3_BUCKET = os.environ.get("S3_BUCKET", "genline")
 MEDIA_URL_PREFIX = os.environ.get(
     "MEDIA_URL_PREFIX", "http://localhost:8004/media/download/"
 )
@@ -112,3 +111,4 @@ R2_SECRET_ACCESS_KEY = os.getenv("R2_SECRET_ACCESS_KEY", "r2_secret_access_key")
 R2_ACCOUNT_ID = os.getenv("R2_ACCOUNT_ID", "r2_account_id")
 R2_BUCKET_NAME = os.getenv("R2_BUCKET_NAME", "r2_bucket_name")
 R2_ENDPOINT_URL = os.getenv("R2_ENDPOINT_URL", "r2_endpoint_url")
+R2_REGION_NAME = os.getenv("R2_REGION_NAME", "auto")
