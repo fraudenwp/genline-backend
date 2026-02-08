@@ -7,7 +7,6 @@ from sqlalchemy.dialects.postgresql import CITEXT
 from sqlalchemy.dialects.postgresql import ENUM as pgEnum
 from sqlmodel import Field, SQLModel
 
-from src.models.categories.generic.auth import Roles
 
 
 class UserBase(SQLModel):

@@ -79,7 +79,7 @@ if DB_HOST and DB_USER and DB_PASSWORD and DB_NAME:
 else:
     # Local development or DATABASE_URL provided directly
     DATABASE_URL = os.environ.get(
-        "DATABASE_URL", "postgresql+asyncpg://postgres:postgres@db:5432/foo"
+        "DATABASE_URL", "postgresql+asyncpg://postgres:postgres@db:5432/genline"
     )
 
 SECRET_KEY = os.environ.get(

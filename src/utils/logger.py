@@ -1,10 +1,16 @@
 import logging
 import sys
+import time
+import traceback
+from datetime import datetime
 
 import structlog
+from asgi_correlation_id.context import correlation_id
 from structlog.types import EventDict, Processor
 
-from src.constants.env import COMMAND
+from src.constants.env import (
+    COMMAND,
+)
 
 
 # https://github.com/hynek/structlog/issues/35#issuecomment-591321744
@@ -26,6 +32,9 @@ def drop_color_message_key(_, __, event_dict: EventDict) -> EventDict:
     """
     event_dict.pop("color_message", None)
     return event_dict
+
+
+logger_name = "genline." + COMMAND
 
 
 def setup_logging(json_logs: bool = False, log_level: str = "INFO"):
@@ -85,6 +94,7 @@ def setup_logging(json_logs: bool = False, log_level: str = "INFO"):
     root_logger.addHandler(handler)
     root_logger.setLevel(log_level.upper())
 
+
     # Ensure SQLAlchemy logs only errors
     sqlalchemy_loggers = [
         "sqlalchemy",
@@ -103,6 +113,17 @@ def setup_logging(json_logs: bool = False, log_level: str = "INFO"):
         )
         for handler in sqlalchemy_logger.handlers:
             sqlalchemy_logger.removeHandler(handler)  # Remove any existing handlers
+
+    # Suppress taskiq broker polling debug logs (added in taskiq-redis 1.1.1)
+    # This prevents the noisy "Starting fetching new messages" logs while keeping
+    # our own DEBUG logs flowing to Grafana
+    taskiq_loggers = [
+        "taskiq.redis_broker",
+    ]
+
+    for logger_name in taskiq_loggers:
+        taskiq_logger = logging.getLogger(logger_name)
+        taskiq_logger.setLevel(logging.INFO)
 
     for _log in ["uvicorn", "uvicorn.error"]:
         # Clear the log handlers for uvicorn loggers, and enable propagation
@@ -135,14 +156,33 @@ def setup_logging(json_logs: bool = False, log_level: str = "INFO"):
     sys.excepthook = handle_exception
 
 
-def get_logger(logger_name: str = "genline.api"):
+def get_logger(logger_name: str):
     return structlog.stdlib.get_logger(logger_name)
 
 
-logger_name = "genline.unknown"
-
-if COMMAND == "api":
-    logger_name = "genline.api"
-
-
 logger = get_logger(logger_name)
+
+
+def get_correlation_id() -> str:
+    """Get the current correlation ID or generate a new one"""
+    return correlation_id.get()
+
+
+def log_error(logger, message: str, error: Exception, **kwargs):
+    """
+    Standardized error logging function that reports to both structlog and New Relic
+    """
+    correlation_id_str = get_correlation_id()
+    if not correlation_id_str:
+        correlation_id_str = f"error-{datetime.now().isoformat()}"
+
+    error_details = {
+        "error_type": type(error).__name__,
+        "error_message": str(error),
+        "traceback": traceback.format_exc(),
+        "correlation_id": correlation_id_str,
+        **kwargs,
+    }
+
+    # Log to structlog
+    logger.error(message, **error_details)

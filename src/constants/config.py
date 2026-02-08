@@ -6,5 +6,4 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 300000
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl="auth/login",
-    scopes={"me": "Read information about the current user.", "items": "Read items."},
 )
