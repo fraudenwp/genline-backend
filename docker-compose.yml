@@ -25,35 +25,27 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    command:
-      [
-        "uvicorn",
-        "src:app",
-        "--host",
-        "0.0.0.0",
-        "--port",
-        "8000",
-        "--workers",
-        "4"
-      ]
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn src:app --workers 4 --host 0.0.0.0 --port 8005"
     ports:
-      - "${WEB_PORT:-8000}:8000"
+      - "${WEB_PORT:-8005}:8005"
     expose:
-      - 8000
+      - 8005
     environment:
       <<: *common-env
       COMMAND: web
     deploy:
       resources:
         limits:
-          cpus: "2.0"
-          memory: 1G
+          cpus: "4.0"
+          memory: 4G
         reservations:
-          cpus: "1.0"
-          memory: 512M
+          cpus: "2.0"
+          memory: 2G
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8000/health', timeout=5)"]
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8005/health', timeout=5)"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -71,16 +63,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    command:
-      [
-        "taskiq",
-        "worker",
-        "--workers",
-        "4",
-        "src.tasks.taskiq_setup:broker",
-        "-fsd",
-        "--log-level=INFO"
-      ]
+    command: >
+      sh -c "python -m taskiq worker --workers 4 src.tasks.taskiq_setup:broker --fs-discover --log-level=INFO"
     environment:
       <<: *worker-env
       COMMAND: worker
@@ -89,10 +73,10 @@ services:
       resources:
         limits:
           cpus: "2.0"
-          memory: 2G
+          memory: 4G
         reservations:
           cpus: "1.0"
-          memory: 1G
+          memory: 2G
     restart: unless-stopped
     depends_on:
       valkey-worker:
