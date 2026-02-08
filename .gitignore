@@ -10,3 +10,6 @@ dump.rdb
 .postgres-data
 .secrets/
 .env
+.env.production
+.env.local
+.env.*.local

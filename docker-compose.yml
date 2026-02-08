@@ -1,0 +1,180 @@
+x-common-env: &common-env
+  BASE_URL: ${BASE_URL}
+  DATABASE_URL: ${DATABASE_URL}
+  VALKEY_WORKER_URL: ${VALKEY_WORKER_URL}
+  SECRET_KEY: ${SECRET_KEY}
+  SECRET_KEY_ENCRYPTION: ${SECRET_KEY_ENCRYPTION}
+  MEDIA_URL_PREFIX: ${MEDIA_URL_PREFIX}
+  DEVELOPMENT: "false"
+  JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+  JWT_ALGORITHM: ${JWT_ALGORITHM}
+  JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES}
+  FRONTEND_BASE_URL: ${FRONTEND_BASE_URL}
+  R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID}
+  R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY}
+  R2_ACCOUNT_ID: ${R2_ACCOUNT_ID}
+  R2_BUCKET_NAME: ${R2_BUCKET_NAME}
+  R2_ENDPOINT_URL: ${R2_ENDPOINT_URL}
+  R2_REGION_NAME: ${R2_REGION_NAME}
+
+x-worker-env: &worker-env
+  <<: *common-env
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command:
+      [
+        "uvicorn",
+        "src:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+        "--workers",
+        "4"
+      ]
+    ports:
+      - "${WEB_PORT:-8000}:8000"
+    environment:
+      <<: *common-env
+      COMMAND: web
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1G
+        reservations:
+          cpus: "1.0"
+          memory: 512M
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    depends_on:
+      db:
+        condition: service_healthy
+      valkey-worker:
+        condition: service_started
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command:
+      [
+        "taskiq",
+        "worker",
+        "--workers",
+        "4",
+        "src.tasks.taskiq_setup:broker",
+        "-fsd",
+        "--log-level=INFO"
+      ]
+    environment:
+      <<: *worker-env
+      COMMAND: worker
+      PYTHONDONTWRITEBYTECODE: 1
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+        reservations:
+          cpus: "1.0"
+          memory: 1G
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      valkey-worker:
+        condition: service_started
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  valkey-worker:
+    image: valkey/valkey:8.1.4
+    command: ["valkey-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    expose:
+      - 6379
+    ports:
+      - "${VALKEY_PORT:-6379}:6379"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+        reservations:
+          cpus: "0.25"
+          memory: 128M
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    volumes:
+      - valkey_data:/data
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+  db:
+    image: postgres:17.6-bookworm
+    expose:
+      - 5432
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-genline}
+      POSTGRES_INITDB_ARGS: "-E UTF8 --locale=en_US.UTF-8"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+        reservations:
+          cpus: "0.5"
+          memory: 512M
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-genline}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    shm_size: 256mb
+
+volumes:
+  postgres_data:
+    name: genline_postgres_data
+  valkey_data:
+    name: genline_valkey_data
+
+networks:
+  default:
+    name: genline_network
