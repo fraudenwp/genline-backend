@@ -34,18 +34,33 @@ openssl rand -hex 32
 openssl rand -base64 32
 ```
 
-### 2. Update Configuration
+### 2. Setup External Database
+
+This application requires an external PostgreSQL database. You can use:
+- **AWS RDS**: Managed PostgreSQL service
+- **Google Cloud SQL**: Managed PostgreSQL on GCP
+- **DigitalOcean Managed Databases**: Simple managed PostgreSQL
+- **Azure Database for PostgreSQL**: Microsoft's managed service
+- **Supabase**: Open-source Firebase alternative with PostgreSQL
+- **Neon**: Serverless PostgreSQL
+- **Your own PostgreSQL server**: Self-hosted on separate infrastructure
+
+Create a PostgreSQL database (version 15 or higher recommended) and note the connection details.
+
+### 3. Update Configuration
 
 Edit `.env.production` and update:
+- `DATABASE_URL`: Your external PostgreSQL connection string
+  - Example: `postgresql+asyncpg://user:password@host:5432/dbname`
+  - Add `?sslmode=require` for SSL connections (recommended)
 - `BASE_URL`: Your API domain (e.g., https://api.yourdomain.com)
 - `FRONTEND_BASE_URL`: Your frontend domain
-- `POSTGRES_PASSWORD`: Strong database password
 - `SECRET_KEY`: Generated secure key
 - `SECRET_KEY_ENCRYPTION`: Generated secure base64 key
 - `JWT_SECRET_KEY`: Generated secure JWT key
 - R2 credentials for cloud storage
 
-### 3. Build and Start Services
+### 4. Build and Start Services
 
 ```bash
 # Build the images
@@ -61,14 +76,14 @@ docker compose ps
 docker compose logs -f
 ```
 
-### 4. Run Database Migrations
+### 5. Run Database Migrations
 
 ```bash
 # Run migrations
 docker compose exec web alembic upgrade head
 ```
 
-### 5. Verify Deployment
+### 6. Verify Deployment
 
 ```bash
 # Check web service health
@@ -95,6 +110,7 @@ docker compose logs worker
 | Health Checks | ❌ None | ✅ Configured |
 | Resource Limits | Basic | Optimized |
 | Logging | Console only | Rotated JSON logs |
+| Database | 🐳 Docker container | ☁️ External/Managed |
 
 ## Architecture
 
@@ -112,10 +128,13 @@ docker compose logs worker
        │                    │
        ▼                    │
 ┌─────────────┐     ┌──────┴───────┐
-│  PostgreSQL │     │   Worker     │
-│  Database   │────▶│ (4 workers)  │
-└─────────────┘     └──────────────┘
+│  External   │     │   Worker     │
+│  PostgreSQL │────▶│ (4 workers)  │
+│  (Managed)  │     └──────────────┘
+└─────────────┘
 ```
+
+**Note**: Database is external/managed (AWS RDS, Google Cloud SQL, etc.), not running in Docker.
 
 ## Resource Allocation
 
@@ -129,10 +148,15 @@ docker compose logs worker
 - **Memory**: 1GB-2GB
 - **Workers**: 4 taskiq workers
 
-### Database (PostgreSQL)
-- **CPU**: 0.5-1 core
-- **Memory**: 512MB-1GB
-- **Storage**: Persistent volume
+### Database (External PostgreSQL)
+- **Provider**: AWS RDS, Google Cloud SQL, DigitalOcean, etc.
+- **Instance**: Choose based on your provider
+  - AWS RDS: db.t3.micro or db.t3.small for small workloads
+  - Google Cloud SQL: db-f1-micro or db-g1-small
+  - DigitalOcean: Basic plan (1GB RAM minimum)
+- **Storage**: Managed by provider
+- **Backups**: Configured through provider (automated backups recommended)
+- **SSL**: Enable SSL/TLS connections (recommended)
 
 ### Valkey (Redis)
 - **CPU**: 0.25-0.5 core
@@ -141,11 +165,11 @@ docker compose logs worker
 
 ## Health Checks
 
-All services include health checks:
+Services include health checks:
 
 - **Web**: HTTP check on `/health` endpoint
-- **Database**: PostgreSQL `pg_isready` check
 - **Valkey**: Redis `PING` command
+- **Database**: Monitored by your database provider (AWS CloudWatch, Google Cloud Monitoring, etc.)
 
 ## Logging
 
@@ -172,12 +196,29 @@ docker compose logs --tail=100 web
 
 ### Backup Database
 
-```bash
-# Create backup
-docker compose exec db pg_dump -U postgres genline > backup_$(date +%Y%m%d_%H%M%S).sql
+**For Managed Databases:**
+- Enable automated backups through your provider's dashboard/console
+- AWS RDS: Configure automated backups with retention period
+- Google Cloud SQL: Enable automated backups in settings
+- DigitalOcean: Enable daily backups
 
-# Restore backup
-docker compose exec -T db psql -U postgres genline < backup_file.sql
+**Manual Backup:**
+```bash
+# Create backup using pg_dump (requires PostgreSQL client installed)
+PGPASSWORD=your_password pg_dump -h your-db-host -U your-user -d genline > backup_$(date +%Y%m%d_%H%M%S).sql
+
+# Or use your provider's backup tools:
+# AWS RDS: Create snapshot via AWS Console or CLI
+# Google Cloud SQL: Create backup via gcloud or Console
+# DigitalOcean: Create backup via Control Panel or API
+```
+
+**Restore Backup:**
+```bash
+# Restore using psql (requires PostgreSQL client installed)
+PGPASSWORD=your_password psql -h your-db-host -U your-user -d genline < backup_file.sql
+
+# Or use your provider's restore functionality
 ```
 
 ### Update Application
@@ -230,9 +271,12 @@ docker compose exec web top
 
 ### 3. Database Security
 - Use strong passwords
-- Regular backups
-- Enable SSL for database connections
-- Restrict database user permissions
+- Enable automated backups through your provider
+- **Always enable SSL/TLS** for database connections (add `?sslmode=require` to DATABASE_URL)
+- Use IAM authentication if supported by your provider (AWS RDS, Google Cloud SQL)
+- Restrict database access by IP whitelist (allow only your application server IPs)
+- Use database firewall rules
+- Regular security updates (automatic with managed databases)
 
 ### 4. Application Security
 - Keep dependencies updated
@@ -284,15 +328,26 @@ docker compose restart
 ### Database Connection Issues
 
 ```bash
-# Check database is healthy
-docker compose exec db pg_isready -U postgres
-
 # Check DATABASE_URL in environment
 docker compose exec web env | grep DATABASE_URL
 
-# Check network connectivity
-docker compose exec web nc -zv db 5432
+# Check network connectivity to external database
+docker compose exec web nc -zv your-db-host 5432
+
+# Test connection with psql (if available in container)
+docker compose exec web python -c "from src.models.database import Database; import asyncio; asyncio.run(Database().get_connection())"
+
+# Check provider's database status
+# AWS RDS: Check RDS console or CloudWatch
+# Google Cloud SQL: Check Cloud Console or logs
+# DigitalOcean: Check Control Panel database status
 ```
+
+**Common Issues:**
+- **Connection timeout**: Check firewall rules and IP whitelist
+- **SSL error**: Ensure `?sslmode=require` is in DATABASE_URL if SSL is enforced
+- **Authentication failed**: Verify username/password in DATABASE_URL
+- **Host not found**: Check DATABASE_URL hostname is correct
 
 ### High Memory Usage
 

@@ -20,6 +20,33 @@ class WiroAIService:
         self.base_url = "https://api.wiro.ai/v1"
         self.client = None
 
+    def _ensure_privacy_compliance(self, negative_prompt: str) -> str:
+        """
+        Append GDPR/KVKK privacy compliance instructions to negative prompt.
+
+        This ensures AI models avoid generating:
+        - Real people's faces or identifiable individuals
+        - Personal data or private information
+        - Copyrighted material or trademarked content
+        - Content that violates privacy laws (GDPR, KVKK)
+
+        Args:
+            negative_prompt: User-provided negative prompt
+
+        Returns:
+            Enhanced negative prompt with privacy compliance instructions
+        """
+        privacy_terms = (
+            "real person, real face, identifiable person, celebrity, public figure, "
+            "personal data, private information, copyrighted material, trademarked logo, "
+            "brand logo, company logo, real identity, recognizable individual, "
+            "specific person likeness, actual people, real human face"
+        )
+
+        if negative_prompt:
+            return f"{negative_prompt}, {privacy_terms}"
+        return privacy_terms
+
     def _generate_signature(self, nonce: str) -> str:
         """
         Generate HMAC-SHA256 signature for authentication.
@@ -528,6 +555,9 @@ class WiroAIService:
     ) -> Dict[str, Any]:
         """Generate a video using Kling V2.6."""
         try:
+            # Ensure GDPR/KVKK compliance
+            privacy_compliant_negative_prompt = self._ensure_privacy_compliance(negative_prompt)
+
             headers = self._get_auth_headers(content_type=None)
             data: Dict[str, Any] = {
                 "prompt": prompt,
@@ -535,8 +565,8 @@ class WiroAIService:
                 "ratio": ratio,
                 "sound": sound,
             }
-            if negative_prompt:
-                data["negativePrompt"] = negative_prompt
+            if privacy_compliant_negative_prompt:
+                data["negativePrompt"] = privacy_compliant_negative_prompt
 
             files = None
             if image_url:
@@ -605,6 +635,9 @@ class WiroAIService:
     ) -> Dict[str, Any]:
         """Generate a video using Google Veo 3.1."""
         try:
+            # Ensure GDPR/KVKK compliance
+            privacy_compliant_negative_prompt = self._ensure_privacy_compliance(negative_prompt)
+
             headers = self._get_auth_headers(content_type=None)
             data: Dict[str, Any] = {
                 "prompt": prompt,
@@ -613,8 +646,8 @@ class WiroAIService:
                 "durationSeconds": str(duration_seconds),
                 "generateAudio": "true" if generate_audio else "false",
             }
-            if negative_prompt:
-                data["negativePrompt"] = negative_prompt
+            if privacy_compliant_negative_prompt:
+                data["negativePrompt"] = privacy_compliant_negative_prompt
 
             files = None
             if image_url:
@@ -708,6 +741,9 @@ class WiroAIService:
             HTTPException: If image generation fails
         """
         try:
+            # Ensure GDPR/KVKK compliance
+            privacy_compliant_negative_prompt = self._ensure_privacy_compliance(negative_prompt)
+
             # Use provided aspect_ratio or calculate from dimensions
             if not aspect_ratio:
                 aspect_ratio = self._calculate_aspect_ratio(width, height)
@@ -725,7 +761,7 @@ class WiroAIService:
                 seed=seed,
                 width=width,
                 height=height,
-                negative_prompt=negative_prompt,
+                negative_prompt=privacy_compliant_negative_prompt,
             )
 
             task_id = submit_response.get("taskid")
