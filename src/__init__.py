@@ -168,12 +168,8 @@ async def logging_middleware(request: Request, call_next) -> Response:
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "https://genline.omeryahyadiri.com",
-        "https://localhost:3000",
-        "*",
-    ],  # Allow all origins for the widget to be embedded anywhere
-    allow_credentials=True,
+    allow_origins=["*"],  # Allow all origins for webhooks and widget embedding
+    allow_credentials=False,  # Disabled to allow "*" origin (webhooks use Bearer token)
     allow_methods=["*"],
     allow_headers=["*"],
 )
