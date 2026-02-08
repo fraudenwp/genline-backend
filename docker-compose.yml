@@ -38,6 +38,8 @@ services:
       ]
     ports:
       - "${WEB_PORT:-8000}:8000"
+    expose:
+      - 8000
     environment:
       <<: *common-env
       COMMAND: web
@@ -106,8 +108,6 @@ services:
     command: ["valkey-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
     expose:
       - 6379
-    ports:
-      - "${VALKEY_PORT:-6379}:6379"
     deploy:
       resources:
         limits:
