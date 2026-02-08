@@ -57,8 +57,6 @@ services:
       retries: 3
       start_period: 40s
     depends_on:
-      db:
-        condition: service_healthy
       valkey-worker:
         condition: service_started
     logging:
@@ -95,8 +93,6 @@ services:
           memory: 1G
     restart: unless-stopped
     depends_on:
-      db:
-        condition: service_healthy
       valkey-worker:
         condition: service_started
     logging:
@@ -134,44 +130,7 @@ services:
         max-size: "5m"
         max-file: "2"
 
-  db:
-    image: postgres:17.6-bookworm
-    expose:
-      - 5432
-    ports:
-      - "${DB_PORT:-5432}:5432"
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-genline}
-      POSTGRES_INITDB_ARGS: "-E UTF8 --locale=en_US.UTF-8"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    deploy:
-      resources:
-        limits:
-          cpus: "1.0"
-          memory: 1G
-        reservations:
-          cpus: "0.5"
-          memory: 512M
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-genline}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-    shm_size: 256mb
-
 volumes:
-  postgres_data:
-    name: genline_postgres_data
   valkey_data:
     name: genline_valkey_data
 

@@ -7,6 +7,7 @@ This guide explains how to deploy the Genline backend to production using Docker
 
 - Docker Engine 20.10 or higher
 - Docker Compose V2
+- **External PostgreSQL Database** (AWS RDS, Google Cloud SQL, DigitalOcean, Azure, Supabase, Neon, etc.)
 - Domain name configured (optional but recommended)
 - SSL/TLS certificates (recommended for HTTPS)
 
