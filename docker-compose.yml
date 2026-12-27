@@ -76,7 +76,7 @@ services:
       <<: *common-env
       COMMAND: worker
     ports:
-      - "6909:6900"
+      - "127.0.0.1:6909:6900"
     deploy:
       resources:
         limits:
