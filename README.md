@@ -1,81 +1,102 @@
-# Dev env setup
+# Genline Backend
 
-Docker env setup:
+API for Genline, a visual builder for image and video generation. You connect
+blocks on a canvas (a prompt, a style, an image model, a video model) and run
+the whole chain with one click or from a webhook.
 
-```sh
-# dev
-docker compose -f docker-compose.dev.yml up --build -d
-#prod
-docker-compose up -d --build
-# then visit http://localhost:8004 for api
+> **Hackathon project.** Built in February 2026 for a hackathon and left mostly
+> as it was at the deadline. Expect rough edges, and read the
+> [security note](#before-you-deploy) before putting it on a server.
+
+The web app is in [genline-frontend](https://github.com/fraudenwp/genline-frontend).
+
+## How it works
+
+An automation is a graph of blocks. When it runs, every block without an
+incoming connection starts first. Each finished block passes its output to the
+blocks connected to it, and every block runs as its own background task.
+
+| Block | What it does |
+|---|---|
+| Input | Holds the starting text or image |
+| Prompt enhancer | Rewrites the prompt with GPT-5 Nano |
+| Style | Adds a visual style to the prompt |
+| Image generator | Qwen Image or Nano Banana Pro |
+| Background remove | Cuts out the subject |
+| Video generator | Kling V2.6 or Google Veo 3.1 |
+
+All models are called through [Wiro AI](https://wiro.ai). Results are stored in
+Cloudflare R2.
+
+A run can also be started from outside. Each automation has its own webhook secret:
+
+```bash
+curl -X POST "http://localhost:8004/automation/<id>/webhook" \
+  -H "Authorization: Bearer <webhook_secret>" \
+  -H "Content-Type: application/json" \
+  -d '{"prompt": "a red bicycle in the rain"}'
 ```
 
-(If you will work with docker, local env setup is not crucial.)
-Local env setup:
+## Stack
 
-```sh
+FastAPI, SQLModel, PostgreSQL 17, Alembic, Taskiq on Valkey, Cloudflare R2, Docker.
+
+## Running locally
+
+You need Docker, a Wiro AI key and an R2 bucket.
+
+```bash
 cp .env.example .env
-
-pip install pip-tools
-pip-compile --no-emit-index-url requirements.dev.in
-pip install -r requirements.dev.txt
 docker compose -f docker-compose.dev.yml up --build -d
-# then open vs code, clik Run and Debug, select Web: Remote Attach and start. This step for start backend server
-docker-compose -f docker-compose.dev.yml exec web alembic upgrade head # for migrations
-
 ```
 
-- recommended db visualizer : dbeaver
+Fill in the `R2_*` values and add these two lines to `.env`, they are not in the
+example file:
 
-When you add a new package to requirements.in , please update `requirements.txt`:
-
-```sh
-pip-compile --no-emit-index-url
-pip-compile --no-emit-index-url requirements.dev.in
+```
+WIROAI_API_KEY=
+WIROAI_API_SECRET=
 ```
 
-> [!NOTE]
-> When running first time, dont forget to apply the migration.
+The web container waits for a debugger on port 5678 and does not answer until
+one attaches. `.vscode/launch.json` has a configuration for it. Then create the
+tables:
 
-```sh
-docker-compose -f docker-compose.dev.yml exec web alembic upgrade head
+```bash
+docker compose -f docker-compose.dev.yml exec web alembic upgrade head
 ```
 
-If you changed a db model, please run:
+The API is on http://localhost:8004 and its docs on http://localhost:8004/docs.
 
-```sh
-docker-compose -f docker-compose.dev.yml exec web alembic revision --autogenerate -m "REASON OF CHANGE"
-# then apply the migration
-docker-compose -f docker-compose.dev.yml exec web alembic upgrade head
-# version history
-docker-compose -f docker-compose.dev.yml exec web alembic history
-# version heads
-docker-compose -f docker-compose.dev.yml exec web alembic heads
-# init migrations
-docker-compose -f docker-compose.dev.yml exec web alembic init ./migrations
+After changing a model:
 
-# merge migrations
-docker-compose -f docker-compose.dev.yml exec web alembic merge -m "merge 197069afc347 and a5e723aabcf4" 197069afc347 a5e723aabcf4
+```bash
+docker compose -f docker-compose.dev.yml exec web alembic revision --autogenerate -m "what changed"
 ```
 
-# Linting
+## Layout
 
-We are using `ruff`as a linter.
-
-```sh
-ruff check
-ruff check --fix
-ruff format
+```
+src/
+├── controller/   endpoints
+├── crud/         database queries
+├── models/       tables and request/response models
+├── services/     Wiro AI client
+├── tasks/        background tasks: running automations, seeding templates
+└── constants/    environment variables
+migrations/       Alembic
 ```
 
-# Notifications
+## Before you deploy
 
-We use firebase to send push notifications.
+`SECRET_KEY`, `SECRET_KEY_ENCRYPTION` and `JWT_SECRET_KEY` have default values
+that are public in this repository. Anyone who knows them can sign their own
+login tokens, so always set your own:
 
-FIREBASE_CONFIG
+```bash
+python -c "import secrets; print(secrets.token_hex(32))"                                      # SECRET_KEY, JWT_SECRET_KEY
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"     # SECRET_KEY_ENCRYPTION
+```
 
-# Debug server
-
-In vs code, - run docker-compose `docker compose -f docker-compose.dev.yml up --build` - go to run and debug, select "Web and Taskiq" and run
-Horay, you can debug taskiq and web instances simultaneusly.
-
+The production setup is described in [DEPLOYMENT.md](DEPLOYMENT.md) and
+[PRODUCTION_SETUP.md](PRODUCTION_SETUP.md).
